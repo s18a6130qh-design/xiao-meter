@@ -847,7 +847,7 @@ function setConn(){
   $('btnConn').className=connected?'':'pri'; $('btnDemo').style.display=connected&&!demo?'none':''; $('btnDemo').classList.toggle('on',!!demo); $('btnDemo').textContent=demo?'デモ終了':'デモ'; $('demoChip').style.display=demo?'':'none'; if(!connected) $('sub').innerHTML='<span class="chip dim">未接続</span>';
 }
 // アプリの版。情報の画面に出す（GitHub に上げた版が新しいかどうかを見分けるため）
-const APP_VER='2026-11-29 r51';
+const APP_VER='2026-11-29 r52';
 let fwNum=0, sentLog=[], lastErr='', nSb=0, keyInit=false;
 // 本体のボタン操作など 1 文字の命令。ファーム 1.14 以上は !KEY= の行で送る（1 文字のままだと、行の一部が欠けたときに誤動作するため）
 function sendKey(k){ return send(fwNum>=1.14?'!KEY='+k+'\n':k); }
@@ -1512,12 +1512,18 @@ function normZoom(){
     if(ch){ cfg.tb=tbn; tbSwitchAt=now; send('!TB='+tbFw(cfg.tb)+'\n'); }
   }
   const t2=cfg.tb|0, r=t2>0?US_NOM[t2]/US_NOM[t2-1]:1;
-  const zmax=(stop||t2===0)?Math.max(1,(rl-1)/8):(lg?Math.max(r,(rl-1)/longPts()*r):recMode==='f'?r:Math.max(r,(rl-1)/100))*1.3, zmin=(stop||t2===US_NOM.length-1)?1:0.7;
+  const zmax=(stop||t2===0)?Math.max(1,(rl-1)/8):(lg?Math.max(r,(rl-1)/longPts()*r):recMode==='f'?r:Math.max(r,(rl-1)/100))*1.3, zmin=stop?stopZmin():(t2===US_NOM.length-1?1:0.7);
   hZoom=Math.min(zmax,Math.max(zmin,hZoom));
 }
 // r23: 「時間 / 目盛」を 1・2・5 の切りのよい値にそろえる（以前は 103µs のような半端な値になった）
 function divList(){ const o=[]; for(let e=0;e<8;e++) for(const m of [1,2,5]) o.push(m*Math.pow(10,e)); return o; }   // 1µs 〜 50s
-function divRange(){ const rl=(cfg.rl||128); if(scState==='stop'){ const u=US_NOM[cfg.tb|0]; return [u*8/10,u*(rl-1)/10]; } return [US_NOM[0]*(rl-1)/(16*rl/128)/10, US_NOM[US_NOM.length-1]*(rl-1)/10]; }
+// r52: 止めているときは、記録全体が 1 画面に入る目盛まで縮小できる。
+//      r51 までは「画面が記録より広くならない」範囲に限っていて、例えば 131 ms の記録（8 µs × 16384 点）は
+//      10 ms/目盛（100 ms の画面）までしか縮小できず、記録の両端が画面の外に残った（ラズパイでの実測）。
+//      1・2・5 の刻みで、記録の 95% 以上が映る目盛があればそこまで。なければ、もう 1 段上（記録の両側に空白が出る）まで。
+function stopMaxDiv(){ const rec=US_NOM[cfg.tb|0]*((cfg.rl||128)-1)/10, L=divList(); let lo=L[0]; for(const d of L) if(d<=rec*1.001) lo=d; if(lo>=rec*0.95) return rec; return L.find(d=>d>=rec)||rec; }
+function stopZmin(){ return Math.min(1,US_NOM[cfg.tb|0]*((cfg.rl||128)-1)/10/stopMaxDiv()); }
+function divRange(){ const rl=(cfg.rl||128); if(scState==='stop'){ const u=US_NOM[cfg.tb|0]; return [u*8/10,stopMaxDiv()]; } return [US_NOM[0]*(rl-1)/(16*rl/128)/10, US_NOM[US_NOM.length-1]*(rl-1)/10]; }
 function divOk(){ const [lo,hi]=divRange(); return divList().filter(d=>d>=lo*0.999&&d<=hi*1.001); }
 function setDiv(d,keep){
   const st=d*10, rl=(cfg.rl||128), cur=cfg.tb|0, stop=scState==='stop'; let tb=US_NOM.length-1;
@@ -1530,7 +1536,7 @@ function setDiv(d,keep){
     if(best<0) for(let i=0;i<US_NOM.length;i++){ if(US_NOM[i]*(rl-1)>=st*0.999){ best=i; break; } }   // 画面を埋められる中で、いちばん細かい取り込み間隔
     tb=best<0?US_NOM.length-1:best;
   }
-  hZoom=Math.max(stop?1:1e-6,US_NOM[tb]*(rl-1)/st);
+  hZoom=Math.max(stop?stopZmin():1e-6,US_NOM[tb]*(rl-1)/st);
   if(tb!==cur){ cfg.tb=tb; tbSwitchAt=Date.now(); if(!longRec()) hPan=0; if(connected) send('!TB='+tbFw(tb)+'\n'); }
 }
 function snapDiv(){ const cur=screenTime()/10, L=divOk(); if(!L.length) return; let b=L[0]; for(const d of L) if(Math.abs(Math.log(d/cur))<Math.abs(Math.log(b/cur))) b=d; setDiv(b,true); }
@@ -1709,7 +1715,7 @@ function drawScope(){
     else if((curMode&1)&&Math.abs(fx-curB)*w<26) drag={k:'B'};
     else if((curMode&2)&&Math.abs(fy-curC)*h<26&&Math.abs(fy-curC)<=Math.abs(fy-curD)) drag={k:'C'};
     else if((curMode&2)&&Math.abs(fy-curD)*h<26) drag={k:'D'};
-    else drag={k:'pan',x:fx,y:fy,c:vCen,p:cfg.tp,pan0:hPan,view:(scState==='stop'||longRec())&&sc&&D&&(sc.Nfull||sc.v.length)*(sc.usBase||sc.us||1)>D.st*1.03,moved:false};
+    else drag={k:'pan',x:fx,y:fy,c:vCen,p:cfg.tp,pan0:hPan,view:(scState==='stop'||longRec())&&sc&&D&&((sc.Nfull||sc.v.length)*(sc.usBase||sc.us||1)>D.st*1.03||(scState==='stop'&&hZoom<0.999)),moved:false};   // r52: 止めていて、記録全体が画面に入っているとき（画面のほうが広い）は、左右に動かしてもトリガ位置を変えない
   });
   cv.addEventListener('pointermove',e=>{
     if(!pts.has(e.pointerId)) return; e.preventDefault();
