@@ -764,7 +764,10 @@ let nBad=0,wq=Promise.resolve(),devMode='V',tab='scope',nLines=0,nErr=0;
 let hold=false,st={min:Infinity,max:-Infinity,sum:0,n:0};
 let plot=[],plotRun=true,plotWin=120;
 let sc=null,scState='run',scWait=false,scTimer=null,scWatch=null,scLastId=-1,scWaiting=false,cfg={tm:'A',te:'R',tla:1,tl:0,tb:0,tp:64,tt:'E',pc:'G',pw:1000,tl2a:1,tl2:0,th:0,rl:128},fwOk=true,fwRl=false,fwNew=false,lv2Drag=null,streaming=false,lastScAt=0,fps=0,preDrag=null,tpSent=0;
-let hPan=0, tpFixAt=0, tbCmdAt=0, rlCmdAt=0, pend={}, recMode='f';   // r43: 常に 'f'（拡大した画面の細かさで取り込む）。'w' は使わない   // recMode: w=画面は約 128 点で、残りの記録を前後に使う / f=記録を全部画面に詰める
+let hPan=0, tpFixAt=0, tbCmdAt=0, rlCmdAt=0, pend={}, recMode='f', vsAt=0, vsTries=0, devRun=-1;
+// r50: 通信の遅れを測る（情報の画面と、波形の右上に出す）。wrMs＝1 回の書き込みにかかった時間、ackMs＝設定を送ってから本体の返事が届くまで、wqN＝送信待ちの数
+let dbg={wr:[],ack:[],wqN:0,wqMax:0,retry:0};
+function dbgStat(a){ if(!a.length) return '--'; const b=a.slice().sort((x,y)=>x-y); return (b[b.length>>1]/1000).toFixed(2)+' / '+(b[b.length-1]/1000).toFixed(2)+' 秒'; }   // r43: 常に 'f'（拡大した画面の細かさで取り込む）。'w' は使わない   // recMode: w=画面は約 128 点で、残りの記録を前後に使う / f=記録を全部画面に詰める
    // r40: 拡大したときの表示の左右のずらし（µs、トリガ点が基準）
 let vAuto=true,vDiv=0.5,vCen=0,hZoom=1,tbSwitchAt=0,D=null,animReq=false,gesture=false;
 // 本体の時間軸（µs/点）。ファーム 1.10 以上は SPI 取り込みで 9 段、それより前は 3 段
@@ -814,6 +817,7 @@ loadUiPrefs();
 
 let msgT=0;
 function msg(t,ok){ $('msg').textContent=t||''; $('msg').classList.toggle('ok',!!ok); clearTimeout(msgT); if(t) msgT=setTimeout(()=>{$('msg').textContent='';},ok?2500:9000); }
+$('msg').onclick=()=>msg('');   // r51: タップで消す
 if(!navigator.bluetooth) msg('このブラウザは Web Bluetooth に対応していません。本体につなぐには iPhone では Bluefy で開いてください。「デモ」は使えます。');
 
 // ---------- BLE ----------
@@ -827,19 +831,23 @@ async function connect(){
     tx=await svc.getCharacteristic(TXU); rx=await svc.getCharacteristic(RXU);
     tx.addEventListener('characteristicvaluechanged',onData);
     await tx.startNotifications();
-    connected=true; rxBuf=''; setConn();
+    connected=true; rxBuf=''; linkReset(); setConn();
     setTimeout(()=>selectTab(tab),600);
   }catch(e){ msg('接続できませんでした: '+e.message); connected=false; setConn(); }
 }
 function disconnect(){ if(demo){ demoStop(); return; } try{dev&&dev.gatt.connected&&dev.gatt.disconnect();}catch(e){} }
-function onDisc(){ devName=''; nameShow(); if(devStore) devList(false); connected=false; streaming=false; scWait=false; clearTimeout(scTimer); clearTimeout(scWatch); setConn(); msg('切断されました'); }
+// r51: 接続・切断のたびに、通信の途中の状態を捨てる。
+//      本体は接続のたびに「送る範囲」を記録全体に戻すので、アプリが前の接続の範囲を覚えたままだと、範囲を送り直さず、粗い波形のままになった。
+//      返事待ちの値（pend）が残ると、つなぎ直した後の設定の返事を最長 60 秒無視した。止めていた場合は「動作」に戻す（本体も切断で動作に戻る）。
+function linkReset(){ pend={}; vwSent={a:-1,c:-1}; vwAt=0; clearTimeout(vwTimer); vsAt=0; vsTries=0; devRun=-1; scLastId=-1; fps=0; lastScAt=0; scWaiting=false; dbg.wqN=0; fwNum=0; keyInit=false; }
+function onDisc(){ devName=''; nameShow(); if(devStore) devList(false); connected=false; streaming=false; scWait=false; clearTimeout(scTimer); clearTimeout(scWatch); linkReset(); if(scState!=='run'){ scState='run'; showRun(); } setConn(); msg('切断されました'); }
 function setConn(){
   if(!connected) keyInit=false;
   $('linkIc').className=connected?'on':''; if(!connected){ $('batFill').style.width='0'; $('batTxt').textContent='--'; } $('btnConn').textContent=connected?'切断':'接続';
   $('btnConn').className=connected?'':'pri'; $('btnDemo').style.display=connected&&!demo?'none':''; $('btnDemo').classList.toggle('on',!!demo); $('btnDemo').textContent=demo?'デモ終了':'デモ'; $('demoChip').style.display=demo?'':'none'; if(!connected) $('sub').innerHTML='<span class="chip dim">未接続</span>';
 }
 // アプリの版。情報の画面に出す（GitHub に上げた版が新しいかどうかを見分けるため）
-const APP_VER='2026-11-28 r49';
+const APP_VER='2026-11-29 r51';
 let fwNum=0, sentLog=[], lastErr='', nSb=0, keyInit=false;
 // 本体のボタン操作など 1 文字の命令。ファーム 1.14 以上は !KEY= の行で送る（1 文字のままだと、行の一部が欠けたときに誤動作するため）
 function sendKey(k){ return send(fwNum>=1.14?'!KEY='+k+'\n':k); }
@@ -850,20 +858,24 @@ function send(c){
   if(!connected) return Promise.resolve();
   // r49: 時間軸・記録の長さ・トリガ位置は、送った値を覚えておき、本体の返事がその値になるまでは、返事でアプリの値を上書きしない。
   //      r48 は「送ってから 3 秒」で区切っていたが、実機では返事が 5〜45 秒遅れることがあり、古い返事で時間軸と拡大率が戻っていた（ラズパイでの実測）。
-  { const m=/^!(TB|RL|TP)=(-?\d+)/.exec(c); if(m) pend[m[1]]={v:+m[2],at:Date.now()}; }
+  { const m=/^!(TB|RL|TP)=(-?\d+)/.exec(c); if(m) pend[m[1]]={v:+m[2],at:Date.now()}; else if(c.startsWith('!RUN=')) pend.RUN={v:c[5]==='0'?0:1,at:Date.now()}; }
   // 本体が波形を送っている最中は書き込みが一時的に失敗することがあるので、やり直す（r24: 3 回 → 6 回、間隔を少しずつ延ばす。合計で約 1.5 秒）
   // 同じ種類の設定（!TB= など）が続けて積まれたときは、最後の 1 つだけ送る（矢印の連打で古い値を送り続けない）。!KEY= は 1 回ずつ意味があるので省かない
+  dbg.wqN++; if(dbg.wqN>dbg.wqMax) dbg.wqMax=dbg.wqN;
   const key=c.trim()==='!VS'?'!VS':c.includes('=')&&!c.startsWith('!KEY')&&!c.startsWith('!TX=')&&!c.startsWith('!PS=')&&!c.startsWith('!PD=')?c.split('=')[0]:null, seq=++sendSeq; if(key) lastOf[key]=seq;
   wq=wq.then(async()=>{
+    dbg.wqN--;
     if(key&&lastOf[key]!==seq) return;
+    const t0=Date.now();
     // r45: 長い命令（登録の保存など）は 180 バイトずつに分けて送る。1 回の書き込みが大きすぎると断られる環境がある（ラズパイでは 244 バイトまで）。
     //      本体は届いた順につなげて 1 行として受け取る。2 つ目以降は、間が 1 秒空くと本体が行を捨てるので、やり直しは 3 回まで。
     const all=enc.encode(c);
     for(let o=0;o<all.length;o+=180){
       const d=all.subarray(o,o+180), tries=o?3:6; let err=null, ok=false;
-      for(let k=0;k<tries&&!ok;k++){ try{ await (rx.writeValueWithResponse?rx.writeValueWithResponse(d):rx.writeValue(d)); ok=true; }catch(e){ err=e; if(!connected) return; await sleep(100*(k+1)); } }
+      for(let k=0;k<tries&&!ok;k++){ try{ await (rx.writeValueWithResponse?rx.writeValueWithResponse(d):rx.writeValue(d)); ok=true; }catch(e){ err=e; dbg.retry++; if(!connected) return; await sleep(100*(k+1)); } }
       if(!ok) throw err;
     }
+    dbg.wr.push(Date.now()-t0); if(dbg.wr.length>40) dbg.wr.shift();
   }).catch(e=>{ lastErr='送信 '+c.trim()+': '+((e&&(e.message||e.name))||String(e)); msg('送信できませんでした: '+c.trim()); });
   return wq;
 }
@@ -1075,13 +1087,13 @@ function handle(o){
   }else if(o.st){
     baud=o.baud;
     const bat=o.bat.toFixed(2)+'V '+Math.min(100,o.soc).toFixed(0)+'%', env=o.tc.toFixed(1)+'℃ '+o.rh.toFixed(0)+'%';
-    { const f=parseFloat(o.fw), nt=f>=1.21?US_121:(f>=1.16?US_116:(f>=1.10?US_NEW:US_OLD)); if(setTbTable(nt,nt===US_121?TB_121:(nt===US_116?TB_116:null))){ cfg.tb=cfg.tbFw!==undefined?tbLogical(cfg.tbFw):(cfg.tb|0); if((cfg.tb|0)>=US_NOM.length) cfg.tb=US_NOM.length-1; hZoom=1; snapDiv(); } }
+    { const f=parseFloat(o.fw), nt=f>=1.21?US_121:(f>=1.16?US_116:(f>=1.10?US_NEW:US_OLD)); if(setTbTable(nt,nt===US_121?TB_121:(nt===US_116?TB_116:null))){ cfg.tb=cfg.tbFw!==undefined?tbLogical(cfg.tbFw):(cfg.tb|0); if((cfg.tb|0)>=US_NOM.length) cfg.tb=US_NOM.length-1; } }   // r51: ここでは時間軸を本体へ送らない（r50 までは、接続のたびにアプリの初期値で本体の時間軸を書き換えていた）。設定の返事を待って、本体に合わせる
     const soc=Math.max(0,Math.min(100,o.soc)); $('batFill').style.width=soc+'%'; $('batTxt').textContent=soc.toFixed(0)+'%'; $('bat').className=soc<15?'low':soc<35?'mid':'';
     envFeed(o.tc,o.rh);
     $('iBat').textContent=bat; $('iEnv').textContent=env; $('iMode').textContent=o.mode; $('iFw').textContent=o.fw;
     $('iBaud').textContent=o.baud+' bps'; if(o.nmh!==undefined){ const nb=hexToBytes(o.nmh); devName=nb?new TextDecoder().decode(new Uint8Array(nb)):''; nameShow(); }
     rsPar=o.par||'N'; rsUerr=o.uerr|0; if(o.txen!==undefined) txEn=!!o.txen; rsShow();
-    $('iRx').textContent=nLines+' / '+nErr; $('iSb').textContent=nSb+' / '+nBad; $('iSent').textContent=sentLog.join('　')||'--'; $('iErr').textContent=lastErr||'なし';
+    $('iRx').textContent=nLines+' / '+nErr; $('iSb').textContent=nSb+' / '+nBad; $('iSent').textContent=(sentLog.join('　')||'--')+'　｜ 書き込み（中央 / 最大）'+dbgStat(dbg.wr)+'　返事 '+dbgStat(dbg.ack)+'　送信待ち 最大 '+dbg.wqMax+'　やり直し '+dbg.retry; $('iErr').textContent=lastErr||'なし';
     fwNum=parseFloat(o.fw)||0; if(!keyInit&&!demo){ keyInit=true; if(fwNum>=1.14) sendKey('u'); if(tab!=='cont') syncMode(); if(fwNum>=1.26) devSync(); }   // レンジを自動に戻しておく
     if(parseFloat(o.fw)<0.99&&fwOk){ fwOk=false; msg('本体のファームが '+o.fw+' です。スコープの連続更新には 0.99 以上が必要です。'); }
   }else if(o.c){
@@ -1093,27 +1105,38 @@ function handle(o){
     tone(short&&tab==='cont');
   }else if(o.cfg){
     const keep=lvDrag!==null?cfg.tl:null, keepP=preDrag!==null?cfg.tp:null; const _ptb=cfg.tb, _prl=cfg.rl, _ptp=cfg.tp;
-    const hold=(k,val)=>{ const q=pend[k]; if(!q) return false; if(Date.now()-q.at>60000||val===q.v){ delete pend[k]; return false; } return true; };
-    const hTb=hold('TB',o.tb), hRl=hold('RL',o.rl), hTp=hold('TP',o.tp);
+    const hold=(k,val)=>{ const q=pend[k]; if(!q) return false; if(Date.now()-q.at>60000||val===q.v){ if(val===q.v){ dbg.ack.push(Date.now()-q.at); if(dbg.ack.length>40) dbg.ack.shift(); } delete pend[k]; return false; } return true; };
+    const hTb=hold('TB',o.tb), hRl=hold('RL',o.rl), hTp=hold('TP',o.tp), hRun=o.run!==undefined&&hold('RUN',o.run);
     if(o.tb>=11) setTbTable(US_121,TB_121); else if(o.tb>=9&&US_NOM!==US_121) setTbTable(US_116,TB_116); else if(o.tb>=US_NOM.length) setTbTable(US_NEW,null);
     o.tbFw=o.tb; o.tb=tbLogical(o.tb); cfg=o; if(cfg.tp===undefined) cfg.tp=31; fwRl=o.rl!==undefined; if(!fwRl) cfg.rl=128; fwNew=o.tt!==undefined; if(!fwNew){ cfg.tt='E'; cfg.pc='G'; cfg.pw=1000; cfg.tl2a=1; cfg.tl2=0; cfg.th=0; } if(lv2Drag!==null){ cfg.tl2=lv2Drag; cfg.tl2a=0; } if(keep!==null) cfg.tl=keep; if(keepP!==null) cfg.tp=keepP; if(o.mode) devMode=o.mode; // r48: 送った命令の返事がまだ届いていない間（と、指で操作している間）は、本体の返事で時間軸・記録の長さ・トリガ位置を上書きしない。
     //      長い記録では本体の返事が 1 秒以上遅れることがあり、古い返事で時間軸が戻されて、拡大率まで初期値に戻っていた。
     if(hTp&&_ptp!==undefined) cfg.tp=_ptp;
     if((hTb||gesture)&&_ptb!==undefined) cfg.tb=_ptb;
     if(hRl&&_prl!==undefined&&fwRl) cfg.rl=_prl;
-    if((_ptb!==cfg.tb||_prl!==cfg.rl)&&!gesture){ hZoom=longRec()?6.55:1; snapDiv(); } showCfg();   // 本体側で変わったとき（接続直後など）は、本体の時間軸に合わせる。長い記録では画面に記録の約 1/6.5 を映す
+    if((_ptb!==cfg.tb||_prl!==cfg.rl)&&!gesture){ hZoom=longRec()?6.55:1; snapDiv(); } showCfg();
+    // r51（ファーム 1.40〜）: 本体のボタンで止めた・動かしたときは、アプリも合わせる。自分が送った命令の返事を待っている間は合わせない
+    if(o.run!==undefined&&!hRun&&!demo){
+      if(o.run===0&&scState==='run'&&devRun===1&&tab==='scope'){ scState='stop'; showRun(); scStopStream(); vsAt=Date.now(); send('!VS\n'); drawScope(); }
+      else if(o.run===1&&scState==='stop'&&devRun===0&&tab==='scope'){ scState='run'; showRun(); scRequest(); }
+      else if(o.run===0&&scState!=='stop'&&devRun===-1&&tab==='scope') send('!RUN='+(scState==='single'?'S':'1')+'\n');   // つないだときに本体が止まっていたら、動かす
+      devRun=o.run;
+    }   // 本体側で変わったとき（接続直後など）は、本体の時間軸に合わせる。長い記録では画面に記録の約 1/6.5 を映す
   }else if(o.scw){
     scWaiting=true; if(sc) drawScope();
   }else if(o.sc){
-    const resend=scState==='stop'&&sc&&o.id===sc.id;   // r44: 止めているときに範囲を変えて送り直してもらった分
-    if(scState==='stop'&&!resend) return;
-    if(resend){ sc=o; drawScope(); return; }
+    // r44: 止めているときは、範囲を変えて送り直してもらった分だけ受け取る。
+    // r51: 「同じ記録（id が同じ）」に加えて、送り直しを頼んでから 3 秒以内に届いた分も受け取る。
+    //      本体は、アプリが止めても取り込みを続けていた（ファーム 1.39 まで）。送り直しで届くのは新しい記録なので id が合わず、
+    //      r50 までは全部捨てていて、止めてから左右にずらす・縮小すると、その先が空白のままだった。
+    //      ファーム 1.40 からは、止めると本体の取り込みも止まり（!RUN=0）、同じ記録の別の範囲が届く。
+    if(scState==='stop'){ if(!sc||o.id===sc.id||o.rn===0||Date.now()-vsAt<3000){ sc=o; vsTries=0; drawScope(); } return; }   // rn=0（ファーム 1.40〜）: 本体が止まっているときの波形
     const nowT=Date.now(); if(lastScAt&&nowT-lastScAt<2000) fps=fps*0.7+0.3*1000/(nowT-lastScAt); lastScAt=nowT;
     scWaiting=(o.id===scLastId); scLastId=o.id;
     sc=o; scWait=false; clearTimeout(scWatch);
     if(o.tm){ cfg.tm=o.tm; cfg.te=o.te; if(cfg.tla&&lvDrag===null) cfg.tl=o.lv; if(o.lv2!==undefined&&cfg.tl2a&&lv2Drag===null) cfg.tl2=o.lv2; showCfg(); }
     drawScope();
-    if(scState==='single'&&!scWaiting&&o.trig){ scState='stop'; showRun(); scStopStream(); }
+    // r51: 単発。ファーム 1.40 以上は、本体が自分で止まったときの波形（rn=0）で止める。それより前に届くのは、単発を頼む前に取った波形
+    if(scState==='single'&&!scWaiting&&o.trig&&(o.rn===undefined||o.rn===0)){ scState='stop'; showRun(); scStopStream(); vsAt=0; }
 
   }else if(o.fr!==undefined){
     // 受信回路は常に動いているので、自分が送ったものも受信として届く。直前に送った内容と同じなら「送信」として表示する
@@ -1249,9 +1272,29 @@ async function scRequest(){
   clearTimeout(scTimer);
   if(!connected||tab!=='scope'||scState==='stop') return;
   if(devMode!=='S'&&!(await gotoMode('S'))) { scTimer=setTimeout(scRequest,1000); return; }
+  if(fwNum>=1.40&&!demo) send('!RUN='+(scState==='single'?'S':'1')+'\n');   // r51: 本体の取り込みも動かす（S＝単発: 掛かった 1 枚で本体が自分で止まる）
   streaming=true; lastScAt=Date.now(); await send('!ST=1\n');
 }
 function scStopStream(){ if(streaming){ streaming=false; send('!ST=0\n'); } }
+// r51: 止める。ファーム 1.40 以上では本体の取り込みも止めて、いま本体にある記録を送り直してもらう（画面と本体の記録を同じにする）
+function scHold(){
+  const live=connected&&!demo;
+  if(live&&fwNum>=1.40) send('!RUN=0\n');
+  scStopStream();
+  if(live&&fwNum>=1.40&&sc&&sc.Nfull){ vsAt=Date.now(); vsTries=0; send('!VS\n'); }
+  else if(live&&fwNum>=1.34&&fwNum<1.40&&(cfg.rl||0)>1024&&!holdWarned){ holdWarned=true; msg('本体のファームが 1.40 より前です。止めた後に左右へずらす・縮小すると、新しく取った波形に入れ替わります。',true); }
+}
+let holdWarned=false;
+// r51: 送り直しを頼んだのに、画面の範囲と違う波形のまま 1.5 秒たったら、もう一度頼む（3 回まで）。本体の送信待ちがいっぱいで、送り直しが捨てられることがある
+setInterval(()=>{
+  if(tab!=='scope'||!connected||demo||!sc||!sc.Nfull||!(fwNum>=1.34)||gesture||vwSent.a<0) return;
+  if(!(scState==='stop'||scWaiting)) { vsTries=0; return; }
+  if(scState!=='stop'&&(Math.abs(sc.usBase-US_NOM[cfg.tb|0])>0.05*US_NOM[cfg.tb|0]||sc.Nfull!==cfg.rl)) return;   // 時間軸や記録の長さを変えた直後（画面にあるのは前の設定の波形）は頼まない
+  const wantC=vwSent.c>0?vwSent.c:sc.Nfull, gotC=sc.vc!==undefined?sc.vc:sc.v.length, tol=Math.max(2,wantC*0.05);
+  const mism=Math.abs((sc.vs|0)-vwSent.a)>tol||Math.abs(gotC-wantC)>tol;
+  if(!mism){ vsTries=0; return; }
+  if(Date.now()-vsAt>1500&&Date.now()-vwAt>1500&&vsTries<3){ vsTries++; vsAt=Date.now(); send('!VS\n'); }
+},500);
 setInterval(()=>{ if(tab==='scope'&&connected&&scState!=='stop'&&sc&&Date.now()-lastScAt>800&&!scWaiting){ scWaiting=true; fps=0; drawScope(); } },300);
 function fmtHz(hz){ return !isFinite(hz)?'--':hz>=1000?(hz/1000).toFixed(2)+'kHz':hz.toFixed(1)+'Hz'; }
 function fmtU(x,u){ const a=Math.abs(x); if(a===0) return '0'+u; const P=[[1e6,'M'],[1e3,'k'],[1,''],[1e-3,'m'],[1e-6,'µ']]; for(const [k,p] of P) if(a>=k) return (x/k).toPrecision(3)+p+u; return x.toExponential(1)+u; }
@@ -1367,7 +1410,9 @@ function uartDecode(v,us,baud,pol,th,pa){
 }
 function decRun(){
   if(!ud.on||!sc) return null;
-  if(sc.dec) return {bit:NaN,th:0,chars:[],dec:true};
+  // r51: まとめた波形（1 列ごとの最小・最大）でも、1 ビットに 6 値（3 列）以上あれば解読する。値は時間の順に並んでいるので、ビットの中央を読む分には足りる。
+  //      r50 までは一律に解読せず、長い記録（4096・16384 点）では動かしている間ほとんど解読できなかった。
+  if(sc.dec&&!((1e6/decBaud())/sc.us>=4)) return {bit:NaN,th:0,chars:[],dec:true};
   const key=[decBaud(),ud.pol,ud.tha?'a':ud.th,ud.pa].join(',');
   if(decCache.sc===sc&&decCache.key===key) return decCache.r;
   const r=uartDecode(sc.v,sc.us,decBaud(),ud.pol,ud.tha?null:ud.th,ud.pa);
@@ -1380,8 +1425,8 @@ function decShowList(r){
   const box=$('scDec');
   if(!ud.on||!sc){ box.style.display='none'; return; }
   box.style.display='block';
-  const bd=decBaud(), weak=r&&r.bit<4;
-  let h='<div class="dh"><b>UART '+bd+'bps</b><span>'+(r&&!r.dec?'1 ビット '+r.bit.toFixed(1)+' 点 · しきい値 '+fmtV(r.th,1)+'V · '+r.chars.length+' 文字':'')+'</span>'+(weak?'<em>参考</em>':'')+'</div>';
+  const bd=decBaud(), weak=r&&(r.bit<4||(sc.dec&&r.bit<6));   // r51: まとめた波形から読んだときは、1 ビット 6 値未満を「参考」にする
+  let h='<div class="dh"><b>UART '+bd+'bps</b><span>'+(r&&!r.dec?'1 ビット '+r.bit.toFixed(1)+(sc.dec?' 値（まとめた波形）':' 点')+' · しきい値 '+fmtV(r.th,1)+'V · '+r.chars.length+' 文字':'')+'</span>'+(weak?'<em>参考</em>':'')+'</div>';
   if(r&&r.dec) h+='<div class="dw">拡大すると解読します</div>';
   else if(r&&r.bit<1) h+='<div class="dw">時間軸を速くしてください（いまは 1 ビット '+r.bit.toFixed(1)+' 点）</div>';
   else if(weak) h+='<div class="dw">時間軸を速くしてください（いまは 1 ビット '+r.bit.toFixed(1)+' 点）</div>';
@@ -1416,18 +1461,22 @@ function decUi(){
 let vwSent={a:-1,c:-1}, vwAt=0, vwTimer=0;
 function scViewSync(){
   if(!connected||demo||!sc||!sc.Nfull||!(fwNum>=1.34)||!D) return;
-  const NF=sc.Nfull, ub=sc.usBase, pf=sc.preFull, st=D.st, tf=D.tf, pan=D.pan||0;
+  // r51: 動かしているときは「いまの設定」（時間軸・記録の長さ・トリガ位置）から範囲を決める。止めているときは、画面にある記録から決める。
+  //      r50 までは常に画面にある波形から決めていて、時間軸を変えた直後は、古い時間軸の番号で数えた範囲を送っていた。
+  //      新しい時間軸の最初の波形がその範囲で届き、画面の一部しか埋まらなかった（遅い時間軸では、次の波形まで数秒そのまま）。
+  const run=scState!=='stop';
+  const NF=run&&fwRl?(cfg.rl||sc.Nfull):sc.Nfull, ub=run?US_NOM[cfg.tb|0]:sc.usBase, pf=run?Math.floor((cfg.tp|0)*NF/128):sc.preFull, st=D.st, tf=D.tf, pan=D.pan||0;
   let a, c;
   if(NF<=1024&&scState!=='stop'){ a=0; c=0; }
   else {
-    const iL=pf+(-tf*st+pan)/ub, iR=iL+st/ub, m=(iR-iL)*0.03;
+    const iL=pf+(-tf*st+pan)/ub, iR=iL+st/ub, m=(iR-iL)*0.10;   // r51: 余白を 3% → 10%（少しずらしただけで端が空白にならないように）
     a=Math.max(0,Math.floor(iL-m)); const b=Math.min(NF-1,Math.ceil(iR+m)); c=b-a+1;
     if(c>=NF*0.98){ a=0; c=0; }
   }
-  const same=(a===vwSent.a&&c===vwSent.c)||(c>0&&vwSent.c>0&&Math.abs(a-vwSent.a)<Math.max(2,c*0.02)&&Math.abs(c-vwSent.c)<Math.max(2,c*0.02));
+  const same=(a===vwSent.a&&c===vwSent.c)||(c>0&&vwSent.c>0&&Math.abs(a-vwSent.a)<Math.max(2,c*0.04)&&Math.abs(c-vwSent.c)<Math.max(2,c*0.04));
   if(same) return;
   clearTimeout(vwTimer);
-  const go=()=>{ vwSent={a:a,c:c}; vwAt=Date.now(); send('!VW='+a+','+c+'\n'); if(scState==='stop'||scWaiting) send('!VS\n'); };   // r47: 動作中でも、トリガ待ちで新しい波形が来ないときは、今の記録を新しい範囲で送り直してもらう
+  const go=()=>{ vwSent={a:a,c:c}; vwAt=Date.now(); send('!VW='+a+','+c+'\n'); if(scState==='stop'||scWaiting||US_NOM[cfg.tb|0]*(cfg.rl||128)>400000){ vsAt=Date.now(); send('!VS\n'); } };   // r51: 1 回の取り込みが 0.4 秒より長いときも、いまの記録を新しい範囲で送り直してもらう（次の波形を待たない）   // r47: 動作中でも、トリガ待ちで新しい波形が来ないときは、今の記録を新しい範囲で送り直してもらう
   const wait=300-(Date.now()-vwAt);   // r49: 150ms → 300ms（命令が詰まって本体の返事が遅れるのを減らす）
   if(wait<=0) go(); else vwTimer=setTimeout(go,wait);
 }
@@ -1441,6 +1490,9 @@ function showRun(){
 // r46: 記録が長い（4096 点以上）ときは、画面に「記録の 1/8 以上の点」が入る範囲でいちばん粗い間隔で取る。
 //      記録が画面の前後に余るので、動かしているときも左右にずらして、トリガ点の外側まで見られる。
 function longRec(){ return (cfg.rl||128)>=4096&&fwNum>=1.34&&!demo; }
+// r51: 長い記録でも、1 回の取り込み（記録の時間）は 0.4 秒までにする。それより長くなる時間軸では、画面を埋められる中でいちばん細かい間隔を選ぶ。
+//      r50 までは遅い時間軸でも「画面の 3〜8 倍」を取っていて、20 ms/目盛で約 1 秒、100 ms/目盛で数秒、波形の更新を待たされた。
+const LONG_CAP_US=400000;
 function longPts(){ return (cfg.rl||128)/8; }   // 画面に入れる点数の下限（16384 点なら 2048、4096 点なら 512）。記録は画面の 3〜8 倍の長さになる
 function screenTime(){ return US_NOM[cfg.tb|0]*((cfg.rl||128)-1)/hZoom; }
 function normZoom(){
@@ -1453,7 +1505,7 @@ function normZoom(){
     let tbn=cfg.tb|0, ch=false;
     for(let g=0;g<24;g++){
       if(hZoom<1&&tbn<US_NOM.length-1){ hZoom*=US_NOM[tbn+1]/US_NOM[tbn]; tbn++; ch=true; }
-      else if(tbn>0&&(lg?(rl-1)/hZoom<longPts():true)&&(lg||recMode==='f'||(rl-1)/hZoom<100)&&hZoom>=US_NOM[tbn]/US_NOM[tbn-1]){ hZoom/=US_NOM[tbn]/US_NOM[tbn-1]; tbn--; ch=true; }
+      else if(tbn>0&&(lg?((rl-1)/hZoom<longPts()||US_NOM[tbn]*rl>LONG_CAP_US):true)&&(lg||recMode==='f'||(rl-1)/hZoom<100)&&hZoom>=US_NOM[tbn]/US_NOM[tbn-1]){ hZoom/=US_NOM[tbn]/US_NOM[tbn-1]; tbn--; ch=true; }
       else break;
       if(!lg) break;
     }
@@ -1474,7 +1526,7 @@ function setDiv(d,keep){
     let best=-1;
     // r41: 前後も記録: 画面に 100 点以上入る中で、いちばん粗い間隔（記録がいちばん長くなり、止めてから縮小・左右にずらして前後を見られる）
     const thr=longRec()?longPts():(recMode==='w'?100:0);
-    if(thr) for(let i=0;i<US_NOM.length;i++){ if(US_NOM[i]*(rl-1)>=st*0.999&&st/US_NOM[i]>=thr) best=i; }
+    if(thr) for(let i=0;i<US_NOM.length;i++){ if(US_NOM[i]*(rl-1)>=st*0.999&&st/US_NOM[i]>=thr&&(!longRec()||US_NOM[i]*rl<=LONG_CAP_US)) best=i; }
     if(best<0) for(let i=0;i<US_NOM.length;i++){ if(US_NOM[i]*(rl-1)>=st*0.999){ best=i; break; } }   // 画面を埋められる中で、いちばん細かい取り込み間隔
     tb=best<0?US_NOM.length-1:best;
   }
@@ -1494,7 +1546,10 @@ function drawScope(){
   if(vAuto&&sc){ const span=Math.max(mx-mn,0.01);
     // 自動スケールは、波形がはみ出すか小さくなりすぎたときだけ変える（毎回変えると画面が揺れる）
     const fits=VDIVS.includes(vDiv)&&span<=vDiv*6.6&&span>=vDiv*2.2&&mx<=vCen+vDiv*3.7&&mn>=vCen-vDiv*3.7;
-    if(!fits){ vDiv=VDIVS.find(d=>d*6>=span)||20; vCen=Math.round((mx+mn)/2/vDiv)*vDiv; } }
+    // r51: 左右にずらして見ている間は、波形が小さいというだけの理由では拡大しない。
+    //      r50 までは、信号のない区間へずらすと雑音に合わせて数 mV/目盛まで拡大し、戻したときに波形が大きくはみ出した。
+    const small=span<vDiv*2.2&&mx<=vCen+vDiv*3.7&&mn>=vCen-vDiv*3.7, panned=Math.abs(hPan)>screenTime()*0.05;
+    if(!fits&&!(small&&panned&&VDIVS.includes(vDiv))){ vDiv=VDIVS.find(d=>d*6>=span)||20; vCen=Math.round((mx+mn)/2/vDiv)*vDiv; } }
   // 目標値に向かって表示値を滑らかに近づける（指で操作している間は指にそのまま付いていく）
   const T={vDiv:vDiv,vCen:vCen,st:screenTime(),tf:(preDrag!==null?preDrag:cfg.tp)/127};
   if(!D) D={...T};
@@ -1582,7 +1637,8 @@ function drawScope(){
   } else $('scCur').style.display='none';
   // 画面上の表示
   c.font='bold 12px -apple-system,sans-serif'; c.textBaseline='top';
-  let stt,col; if(scState==='stop'){stt='停止';col='#ff6b6b';} else if(!sc){stt='待機';col='#8a97b4';} else if(scWaiting){stt=cfg.tt!=='E'?TT_NAME[cfg.tt]+' 待ち':'トリガ待ち';col='#ffd24a';} else if(sc.trig){stt='トリガ済';col='#3ddc97';} else {stt='オート';col='#ffd24a';}
+  // r51: 遅い時間軸（1 回の取り込みが 0.6 秒以上）では、待っている間に「1 回の取り込みにかかる時間」を出す
+  let stt,col; if(scState==='stop'){stt='停止';col='#ff6b6b';} else if(!sc){stt='待機';col='#8a97b4';} else if(scWaiting){ const capS=US_NOM[cfg.tb|0]*(cfg.rl||128)/1e6; stt=capS>=0.6&&connected&&!demo?(cfg.tm==='N'?'待ち ':'取込中 ')+(capS>=10?capS.toFixed(0):capS.toFixed(1))+'秒':cfg.tt!=='E'?TT_NAME[cfg.tt]+' 待ち':'トリガ待ち';col='#ffd24a';} else if(sc.trig){stt='トリガ済';col='#3ddc97';} else {stt='オート';col='#ffd24a';}
   if(sc&&sc.cl){ stt+='　範囲外'; col='#ff6b6b'; }
   else if(sc&&sc.lt>2){ stt+='　間隔の乱れ '+sc.lt+' 点'; }
   const tw=c.measureText(stt).width+12; c.fillStyle='rgba(11,15,23,.85)'; c.fillRect(26,4,tw,19); c.fillStyle=col; c.textAlign='left'; c.fillText(stt,32,7);
@@ -1616,7 +1672,7 @@ function drawScope(){
   $('scStatusText').textContent=stt;
   $('scStatusLamp').className='statusLamp '+(scState==='stop'?'isStop':scWaiting?'isWaiting':sc&&sc.trig?'isTriggered':'isAuto');
   $('scRate').textContent=fmtHz(1e6/(sc&&sc.usBase?sc.usBase:usPt)).replace('Hz','Sa/s');
-  $('scPts').textContent=(sc&&sc.Nfull?sc.Nfull:n)+' pts'+(fps>0.3&&scState!=='stop'?' · '+fps.toFixed(1)+'fps':'')+' · '+APP_VER.split(' ')[1];
+  $('scPts').textContent=(sc&&sc.Nfull?sc.Nfull:n)+' pts'+(fps>0.3&&scState!=='stop'?' · '+fps.toFixed(1)+'fps':'')+' · '+APP_VER.split(' ')[1]+(dbg.wr.length&&(dbg.wr[dbg.wr.length-1]>=300||dbg.wqN>1)?' · '+(dbg.wr[dbg.wr.length-1]/1000).toFixed(1)+'s'+(dbg.wqN>1?' 待'+dbg.wqN:''):'');   // r51: 書き込みが 0.3 秒以上かかったとき、送信待ちがたまったときだけ出す
 }
 // ---- 波形へのタッチ操作（モード切替なし） ----
 // 1 本指: 波形をつかんで移動（左右=トリガ位置、上下=波形の位置）。右端の T をつかむとトリガレベル。カーソル線の近くならカーソル。
@@ -1637,7 +1693,10 @@ function drawScope(){
     e.preventDefault(); cv.setPointerCapture(e.pointerId);
     const [fx,fy,w,h]=pos(e); pts.set(e.pointerId,[fx,fy]);
     gesture=true;
-    if(pts.size===2){ finish(); gesture=true; tap=null; const p=[...pts.values()]; pinch={dx:Math.abs(p[0][0]-p[1][0])*w,dy:Math.abs(p[0][1]-p[1][1])*h,z:hZoom,vd:vDiv,st0:screenTime(),pan0:hPan}; pinch.hor=pinch.dx>=pinch.dy; return; }
+    if(pts.size===2){ finish(); gesture=true; tap=null; const p=[...pts.values()]; pinch={dx:Math.abs(p[0][0]-p[1][0])*w,dy:Math.abs(p[0][1]-p[1][1])*h,z:hZoom,vd:vDiv,st0:screenTime(),pan0:hPan,fm:(p[0][0]+p[1][0])/2}; pinch.hor=pinch.dx>=pinch.dy;
+      // r51: トリガの印が指の中央の近く（画面の幅の 15% 以内）にあるときは、トリガ点を動かさずに拡大・縮小する。
+      //      r50 までは常に指の中央が中心で、縮小してから拡大し直すと、わずかなずれが何画面分にも広がってトリガ点を見失った。
+      pinch.trig=Math.abs((cfg.tp/127-hPan/pinch.st0)-pinch.fm)<0.15; return; }
     if(pts.size>2){ tap=null; return; }
     // r46: 2 回タップ（自動に戻す）は、指を離したときに判定する。動かさずに短く触れて離した 1 本指だけをタップと数える。
     //      r45 までは「触れた瞬間」が 0.3 秒以内に 2 回あるだけで働き、つまむ操作や続けてのドラッグでトリガ位置が中央に戻っていた。
@@ -1659,7 +1718,7 @@ function drawScope(){
       const p=[...pts.values()], dx=Math.abs(p[0][0]-p[1][0])*w, dy=Math.abs(p[0][1]-p[1][1])*h;
       if(pinch.hor){ const tb0=cfg.tb, st1=screenTime(); hZoom=pinch.z*Math.max(dx,20)/Math.max(pinch.dx,20); normZoom(); if(cfg.tb!==tb0){ pinch.z=hZoom; pinch.dx=Math.max(dx,20); }
         // r46: 左右にずらせる状態（止めているとき、記録が長いとき）では、2 本の指の中央の時刻を動かさずに拡大・縮小する
-        if(scState==='stop'||longRec()){ const fm=(p[0][0]+p[1][0])/2, tf=cfg.tp/127; hPan+=(fm-tf)*(st1-screenTime()); } }
+        if(scState==='stop'||longRec()){ const fm=(p[0][0]+p[1][0])/2, tf=cfg.tp/127; pinch.fm=fm; if(pinch.trig) hPan*=screenTime()/st1; else hPan+=(fm-tf)*(st1-screenTime()); } }
       else { vAuto=false; vDiv=Math.min(25,Math.max(0.002,pinch.vd*Math.max(pinch.dy,20)/Math.max(dy,20))); saveUiPrefs(); }
       drawScope(); return;
     }
@@ -1671,17 +1730,19 @@ function drawScope(){
     else if(drag.k==='A') curA=cl; else if(drag.k==='B') curB=cl;
     else if(drag.k==='C') curC=Math.min(1,Math.max(0,fy)); else if(drag.k==='D') curD=Math.min(1,Math.max(0,fy));
     else {
-      if(!drag.moved&&Math.hypot((fx-drag.x)*w,(fy-drag.y)*h)<6) return;
-      drag.moved=true;
-      if(Math.abs(fy-drag.y)*h>4){ vAuto=false; vCen=drag.c+(fy-drag.y)*8*vDiv; saveUiPrefs(); }
-      if(drag.view) hPan=drag.pan0-(fx-drag.x)*D.st;   // r40: 記録が画面より長いときは表示をずらす（取り込みの設定は変えない）
+      if(!drag.moved&&Math.hypot((fx-drag.x)*w,(fy-drag.y)*h)<8) return;
+      // r51: 動かし始めた向き（左右か上下か）に固定する。r50 までは両方同時に効いていて、左右にずらすつもりが上下にも数ピクセル動き、
+      //      電圧の自動調整が切れて波形の位置がずれた。上下に動かすつもりのときは、トリガ位置や表示の位置が左右に動いた。
+      if(!drag.moved){ drag.moved=true; drag.ax=Math.abs((fx-drag.x)*w)>=Math.abs((fy-drag.y)*h)?'x':'y'; }
+      if(drag.ax==='y'){ vAuto=false; vCen=drag.c+(fy-drag.y)*8*vDiv; saveUiPrefs(); }
+      else if(drag.view) hPan=drag.pan0-(fx-drag.x)*D.st;   // r40: 記録が画面より長いときは表示をずらす（取り込みの設定は変えない）
       else { preDrag=Math.min(123,Math.max(4,drag.p+(fx-drag.x)*127)); sendTp(false); }
     }
     drawScope();
   });
   function autoView(){ vAuto=true; saveUiPrefs(); if(!longRec()) hZoom=1; hPan=0; cfg.tp=64; send('!TP=64\n'); drawScope(); }
   const up=e=>{ pts.delete(e.pointerId);
-    if(pts.size<2){ if(pinch&&pinch.hor){ const st1=screenTime(), fm=0.5; snapDiv(); if(scState==='stop'||longRec()) hPan+=(fm-cfg.tp/127)*(st1-screenTime()); drawScope(); } pinch=null; }
+    if(pts.size<2){ if(pinch&&pinch.hor){ const st1=screenTime(), fm=pinch.fm; snapDiv(); if(scState==='stop'||longRec()){ if(pinch.trig) hPan*=screenTime()/st1; else hPan+=(fm-cfg.tp/127)*(st1-screenTime()); } drawScope(); } pinch=null; }
     if(pts.size===0){ gesture=false; const now=Date.now(), tp0=tap; tap=null; finish();
       if(e.type==='pointerup'&&tp0&&tp0.ok&&now-tp0.t<280){
         if(now-lastTap<380&&Math.hypot(tp0.x-lastX,tp0.y-lastY)<36){ lastTap=0; autoView(); }
@@ -1820,7 +1881,7 @@ function selectTab(t,fromDev){
   if(t==='plot') drawPlot();
   if(t==='env') drawEnv();
   if(t==='rs485') drawFrames();
-  if(t==='scope'){ drawScope(); if(connected) send('!CFG\n'); if(scState!=='stop') scRequest(); }
+  if(t==='scope'){ drawScope(); if(connected) send('!CFG\n'); if(scState!=='stop') scRequest(); else if(connected&&!demo) gotoMode('S'); }   // r51: 止めたままスコープへ戻ったときも、本体をスコープの画面にする（r50 までは本体が前の画面のままで、4 秒後にアプリがその画面へ戻っていた）
   if(t!=='scope') scStopStream();
   if(t!=='rs485'&&txEn){ txEn=false; if(connected) send('!TXEN=0\n'); rsShow(); }
   // 本体の画面もアプリの画面に合わせる（スコープは scRequest が切り替える）。
@@ -1839,7 +1900,7 @@ document.querySelectorAll('[data-win]').forEach(b=>b.onclick=()=>{plotWin=+b.dat
 $('btnPlotRun').onclick=()=>{plotRun=!plotRun; $('btnPlotRun').innerHTML=plotRun?ic('stop')+'停止':ic('play')+'再開'; drawPlot();};
 $('btnPlotClr').onclick=()=>{plot=[]; drawPlot();};
 $('btnPlotCsv').onclick=()=>saveCsv('plot.csv','time_iso,volt\n'+plot.map(p=>new Date(p[0]).toISOString()+','+p[1]).join('\n'));
-$('btnRun').onclick=()=>{ clearTimeout(scTimer); scState=scState==='stop'?'run':'stop'; showRun(); if(scState==='run'){ if(!longRec()) hPan=0; snapDiv(); scRequest(); } else { scStopStream(); drawScope(); } };
+$('btnRun').onclick=()=>{ clearTimeout(scTimer); scState=scState==='stop'?'run':'stop'; showRun(); if(scState==='run'){ if(!longRec()) hPan=0; snapDiv(); scRequest(); } else { scHold(); drawScope(); } };
 $('btnSingle').onclick=async()=>{ clearTimeout(scTimer); scWait=false; scState='single'; showRun(); if(!longRec()) hPan=0; snapDiv(); await send('!TM=N\n'); scLastId=sc?sc.id:-1; scRequest(); };
 // r29: 「自動」は、縦軸だけでなくトリガと時間軸も合わせる（エッジ・立上り・オート・レベル自動・位置中央、2〜4 周期が見える時間軸）
 function scAnalyze(){
@@ -1851,7 +1912,8 @@ function scAnalyze(){
 }
 let autoBusy=false;
 async function autoSet(){
-  vAuto=true; saveUiPrefs(); hZoom=Math.max(1,Math.min(1,hZoom));
+  const d00=screenTime()/10;   // r51: 押す前の時間 / 目盛（周期が見つからなかったときに戻す先）。r50 までは拡大率を 1 に戻した後の値を覚えていて、長い記録では元に戻らなかった
+  vAuto=true; saveUiPrefs(); if(!longRec()) hZoom=1;
   if(!connected||autoBusy){ drawScope(); return; }
   autoBusy=true; $('btnAuto').classList.add('busy');
   try{
@@ -1860,9 +1922,11 @@ async function autoSet(){
     await send('!TM=A\n'); await send('!TL=A\n'); if(fwNew) await send('!TL2=A\n'); cfg.tp=64; await send('!TP=64\n');
     scState='run'; showRun(); scWait=false; scRequest(); showCfg(); drawScope();
     // いちばん速い時間軸から始めて、周期が見つかるまで遅くしていく（遅い側から探すと、速い信号を折り返しで見誤る）
-    const L=divOk(); if(!L.length) return; const d0=screenTime()/10; let found=false;
-    const near=w=>{ let b=L[0]; for(const d of L) if(Math.abs(Math.log(d/w))<Math.abs(Math.log(b/w))) b=d; return b; };
-    setDiv(L[0]); drawScope();
+    // r51: 探す範囲を 50 ms/目盛までにする。信号がないときに、いちばん遅い時間軸（長い記録では 1 回の取り込みが数十秒）まで順に試して、
+    //      1 分以上、波形が来ないままになっていた。始める位置も、画面に 100 点ほど入る時間軸からにする（長い記録では 1 µs/目盛＝8 点から始めていた）。
+    const LA=divOk(); if(!LA.length) return; const L=LA.filter(d=>d<=50000).length?LA.filter(d=>d<=50000):LA, d0=d00; let found=false;
+    const nearIn=(Lx,w)=>{ let b=Lx[0]; for(const d of Lx) if(Math.abs(Math.log(d/w))<Math.abs(Math.log(b/w))) b=d; return b; }, near=w=>nearIn(L,w);
+    setDiv(L.find(d=>d>=US_NOM[0]*10)||L[0]); drawScope();
     for(let k=0;k<12&&connected&&tab==='scope'&&scState==='run';k++){
       // 設定を変えたあとに取り込まれた波形を待つ（遅い時間軸では 1 画面ぶんの時間がかかる）
       const id0=sc?sc.id:-1, t0=Date.now(), lim=Math.max(1500,screenTime()/1000*2.5+900);
@@ -1879,7 +1943,7 @@ async function autoSet(){
       if(Math.abs(Math.log(b/cur))<0.02){ found=!a.flat&&a.nc>=2; break; }   // これ以上は変えられない
       setDiv(b); drawScope();
     }
-    if(!found){ setDiv(near(d0)); drawScope(); }             // 周期が見つからない（直流など）。時間軸は元に戻す
+    if(!found){ setDiv(nearIn(LA,d0)); drawScope(); }        // 周期が見つからない（直流など）。時間軸は元に戻す
   } finally { autoBusy=false; $('btnAuto').classList.remove('busy'); drawScope(); }
 }
 $('btnAuto').onclick=autoSet;
@@ -1964,7 +2028,7 @@ $('btnFftWin').onclick=()=>{ fftHann=!fftHann; $('btnFftWin').textContent=fftHan
   cv.addEventListener('pointerup',up); cv.addEventListener('pointercancel',e=>{ pts.delete(e.pointerId); pinch=null; drag=null; });
 })();
 // トリガの種類と条件（判定は本体ファーム v1.00 以上が行う）
-document.querySelectorAll('#segRl button').forEach(b=>b.onclick=()=>{ if(!connected) return; if(!fwRl){ msg('記録の長さの変更は、本体のファーム 1.13 以上が必要です。'); return; } if(+b.dataset.v>1024&&!(fwNum>=1.34&&(cfg.rlmax||0)>=+b.dataset.v)){ msg(fwNum>=1.34?'本体のメモリが足りず、この長さは使えません（最大 '+(cfg.rlmax||1024)+' 点）。':'1024 点を超える記録は、本体のファーム 1.34 以上が必要です。'); return; } const stOld=screenTime(); hPan=0; vwSent={a:-1,c:-1}; trigSet('RL','rl',+b.dataset.v); cfg.rl=+b.dataset.v; setDiv(stOld/10); snapDiv(); drawScope(); });   // r48: 記録の長さを変えても、画面の時間幅は保つ
+document.querySelectorAll('#segRl button').forEach(b=>b.onclick=()=>{ if(!connected) return; if(scState==='stop'&&!demo){ msg('記録の長さは、動かしているときに変えてください（止めている波形はそのまま残ります）'); return; } if(!fwRl){ msg('記録の長さの変更は、本体のファーム 1.13 以上が必要です。'); return; } if(+b.dataset.v>1024&&!(fwNum>=1.34&&(cfg.rlmax||0)>=+b.dataset.v)){ msg(fwNum>=1.34?'本体のメモリが足りず、この長さは使えません（最大 '+(cfg.rlmax||1024)+' 点）。':'1024 点を超える記録は、本体のファーム 1.34 以上が必要です。'); return; } const stOld=screenTime(); hPan=0; vwSent={a:-1,c:-1}; trigSet('RL','rl',+b.dataset.v); cfg.rl=+b.dataset.v; setDiv(stOld/10); snapDiv(); drawScope(); });   // r48: 記録の長さを変えても、画面の時間幅は保つ
 function needNew(){ if(fwNew) return true; msg('このトリガは本体のファーム 1.00 以上が必要です。'); return false; }
 async function trigSet(cmd,key,val){ if(!connected) return; cfg[key]=val; showCfg(); drawScope(); await send('!'+cmd+'='+val+'\n'); if(scState!=='stop'){ scWait=false; scRequest(); } }
 document.querySelectorAll('#segTt button').forEach(b=>b.onclick=()=>{ if(b.dataset.v!=='E'&&!needNew()) return; if(b.dataset.v==='I'&&!demo&&fwNum<1.32){ msg('「休み後」は本体のファーム 1.32 以上が必要です。'); return; } if(!'EW'.includes(b.dataset.v)&&cfg.te==='B') trigSet('TE','te','R'); trigSet('TT','tt',b.dataset.v); });
@@ -1991,6 +2055,7 @@ $('scFocus').onclick=()=>setFocus(!document.body.classList.contains('scope-focus
 $('btnScPng').onclick=()=>{
   if(!sc){msg('保存できる波形がありません。');return;}
   const dpr=window.devicePixelRatio||1, wv=$('cvScope'), ff=$('cvFft'), both=fftOn&&ff.width>0&&ff.height>0;
+  if(!wv.width||!wv.height){ msg('スコープの画面を開いてから保存してください'); return; }
   const src=document.createElement('canvas'), gap=both?12*dpr:0;
   src.width=Math.max(wv.width,both?ff.width:0); src.height=wv.height+(both?gap+ff.height:0);
   { const sx=src.getContext('2d'); sx.fillStyle='#0b0e15'; sx.fillRect(0,0,src.width,src.height); sx.drawImage(wv,0,0); if(both) sx.drawImage(ff,0,wv.height+gap); }
