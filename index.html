@@ -58,6 +58,23 @@ td:last-child{text-align:right;font-variant-numeric:tabular-nums}
 #msg:empty{display:none}
 #contBox{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:center;border-radius:14px;padding:10px;text-align:center;background:var(--panel);border:1px solid var(--line)}
 #contBox.short{background:#12382a;border-color:var(--ok)}#contBox.volt{background:#3a1616;border-color:var(--ng)}
+#brkBox{flex:0 0 auto;border-radius:14px;padding:12px 10px;text-align:center;background:var(--panel);border:1px solid var(--line)}
+#brkBox.ok{background:#12382a;border-color:var(--ok)}#brkBox.ng{background:#3a1616;border-color:var(--ng)}
+#brkN{font-size:clamp(56px,22vw,104px);font-weight:700;line-height:1;font-variant-numeric:tabular-nums}
+#brkUnit{font-size:13px;color:var(--dim)}#brkWord{font-size:22px;font-weight:700;margin-top:6px}#brkSub{font-size:14px;color:var(--dim);margin-top:4px;min-height:20px;font-variant-numeric:tabular-nums}
+#brkStat{flex:0 0 auto;display:grid;grid-template-columns:repeat(3,1fr);gap:6px;text-align:center}
+#brkStat div{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:6px 2px}
+#brkStat span{display:block;font-size:11px;color:var(--dim)}#brkStat b{font-size:16px;font-variant-numeric:tabular-nums}
+#brkList{flex:1;min-height:0;overflow:auto;border:1px solid var(--line);border-radius:10px;background:var(--panel);font-size:14px;font-variant-numeric:tabular-nums}
+#brkList div{display:flex;justify-content:space-between;padding:7px 12px;border-bottom:1px solid var(--line)}
+#brkList div:last-child{border-bottom:none}#brkList .none{justify-content:center;color:var(--dim)}
+#shBrk .note:first-of-type{padding-right:46px}
+@media (max-height:520px){
+  #brkBox{display:grid;grid-template-columns:auto 1fr;grid-template-rows:auto auto auto;column-gap:18px;align-items:center;text-align:left;padding:6px 16px}
+  #brkN{grid-row:1/4;font-size:64px;min-width:1.2em;text-align:center}#brkUnit{align-self:end}#brkWord{margin-top:0;font-size:20px}#brkSub{margin-top:0;align-self:start}
+  #brkStat div{padding:3px 2px}#brkStat b{font-size:14px}
+  #brk>.note{display:none}
+}
 #contWord{font-size:clamp(34px,12vw,64px);font-weight:700}#contOhm{font-size:26px;font-variant-numeric:tabular-nums;margin-top:6px;color:var(--dim)}
 #scInfo{flex-wrap:wrap;flex:0 0 auto;font-size:12px;font-variant-numeric:tabular-nums;color:var(--fg);display:flex;gap:10px;justify-content:space-between;white-space:nowrap;overflow:hidden;padding:0 2px}
 #scInfo span:last-child{color:var(--ok)}
@@ -151,7 +168,7 @@ button.on{background:rgba(255,214,10,.15);color:var(--yel);box-shadow:inset 0 0 
 .sheet .modes button[data-tab=volt] i{background:linear-gradient(145deg,#ffb340,#ff7a00)}.sheet .modes button[data-tab=plot] i{background:linear-gradient(145deg,#4be07a,#12a150)}
 .sheet .modes button[data-tab=scope] i{background:linear-gradient(145deg,#ffe04a,#e0a800)}.sheet .modes button[data-tab=cont] i{background:linear-gradient(145deg,#6fdcff,#1492d6)}
 .sheet .modes button[data-tab=rs485] i{background:linear-gradient(145deg,#cf7bff,#8a35d6)}.sheet .modes button[data-tab=env] i{background:linear-gradient(145deg,#ff8a6b,#e0412a)}
-.sheet .modes button[data-tab=info] i{background:linear-gradient(145deg,#a3a7b3,#5f6370)}
+.sheet .modes button[data-tab=info] i{background:linear-gradient(145deg,#a3a7b3,#5f6370)}.sheet .modes button[data-tab=brk] i{background:linear-gradient(145deg,#ff7d9a,#d62a55)}
 #scMeas div{border:none;border-radius:10px}#scCur{border:none;border-radius:10px}
 #contBox{border:none;border-radius:18px}
 #msg{border:none;border-radius:14px;background:rgba(255,69,58,.92);color:#fff;box-shadow:0 6px 24px rgba(0,0,0,.5)}
@@ -166,7 +183,7 @@ button.on{background:rgba(255,214,10,.15);color:var(--yel);box-shadow:inset 0 0 
 .envNow .mm{font-size:11px;color:var(--dim);font-variant-numeric:tabular-nums}
 #eT{color:#ff9f6b}#eH{color:#64d2ff}
 #logInfo{flex:0 0 auto;padding:0 4px}
-@media (max-height:520px){ #top{min-height:34px} #top b#ttl{font-size:17px} .envNow .num b{font-size:26px} .envNow .card{padding:4px 12px;display:flex;align-items:baseline;gap:10px} .sheet .modes{grid-template-columns:repeat(7,1fr)} }
+@media (max-height:520px){ #top{min-height:34px} #top b#ttl{font-size:17px} .envNow .num b{font-size:26px} .envNow .card{padding:4px 12px;display:flex;align-items:baseline;gap:10px} .sheet .modes{grid-template-columns:repeat(8,1fr)} }
 #info{overflow:auto}
 
 /* =======================================================
@@ -409,6 +426,9 @@ button.on{color:#5c54d2;border-color:#9e97f0}
 #contBox{background:#fff;border-color:#e7e9f1}
 #contBox.short{background:#e8f8f2;border-color:#b4e9d4}
 #contBox.volt{background:#fff0f2;border-color:#f2c8d1}
+#brkBox,#brkStat div,#brkList{background:#fff;border-color:#e7e9f1}
+#brkBox.ok{background:#e8f8f2;border-color:#b4e9d4}
+#brkBox.ng{background:#fff0f2;border-color:#f2c8d1}
 #demoChip{background:#fff0f2;color:#c74b5b}
 #msg{background:#fff0f2;color:#ae354c}
 @media (max-width:700px) and (orientation:portrait){
@@ -608,6 +628,13 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
   <p class="note"><b style="color:var(--ng)">電源の入った回路には当てないでください。</b></p>
 </section>
 
+<section id="brk">
+  <div id="brkBox"><div id="brkN">--</div><div id="brkUnit">切れた回数</div><div id="brkWord">--</div><div id="brkSub">&nbsp;</div></div>
+  <div id="brkStat"><div><span>いちばん長い切れ</span><b id="brkMax">--</b></div><div><span>切れていた合計</span><b id="brkTot">--</b></div><div><span>見張った時間</span><b id="brkEl">--</b></div></div>
+  <div id="brkList"><div class="none">切れの記録はありません</div></div>
+  <p class="note"><b style="color:var(--ng)">電源の入った回路には当てないでください。</b>ケーブルの両端をつなぎ、本体の SW2 を長押しして始めます。</p>
+</section>
+
 <section id="rs485">
   <div class="scopeControls">
     <button type="button" class="scopeControl" id="rsBusQuick" aria-label="通信速度を設定">
@@ -654,7 +681,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 <div class="sheet" id="shMenu"><button class="x"><i data-ic="close"></i></button>
   <div class="g modes">
     <button data-tab="volt"><i data-ic="volt"></i>電圧</button><button data-tab="plot"><i data-ic="plot"></i>プロット</button><button data-tab="scope" class="sel"><i data-ic="scope"></i>スコープ</button>
-    <button data-tab="cont"><i data-ic="cont"></i>導通</button><button data-tab="rs485"><i data-ic="rs485"></i>RS485</button><button data-tab="env"><i data-ic="temp"></i>温湿度</button><button data-tab="info"><i data-ic="info"></i>情報</button>
+    <button data-tab="cont"><i data-ic="cont"></i>導通</button><button data-tab="brk"><i data-ic="brk"></i>断線</button><button data-tab="rs485"><i data-ic="rs485"></i>RS485</button><button data-tab="env"><i data-ic="temp"></i>温湿度</button><button data-tab="info"><i data-ic="info"></i>情報</button>
   </div>
   <div class="g g2"><button id="btnDemo">デモ</button><div id="demoRow" style="display:none"><button id="btnDemoSig" style="flex:1">デモ信号: 方形波 1kHz</button></div></div>
 </div>
@@ -736,6 +763,11 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
   <div class="g"><input id="frName" type="text" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="名前" maxlength="40"></div>
   <div class="g g3"><button id="btnFrCopy"><i data-ic="copy"></i>コピー</button><button id="btnFrLoad"><i data-ic="send"></i>送信欄へ</button><button id="btnFrSave" class="pri">登録</button></div>
 </div>
+<div class="sheet" id="shBrk"><button class="x"><i data-ic="close"></i></button>
+  <p class="note"><b style="color:var(--ng)">電源の入った回路には当てないでください。保護回路はありません。</b></p>
+  <p class="note">1. 調べる機器の電源を切り、ケーブルを両側とも外します。<br>2. ケーブルの遠い側で、調べたい 2 本の線を短絡します。<br>3. 手前側でその 2 本を本体の入力（J2）につなぎます。<br>4. 本体の SW2 を長押しして始めます。「監視中」になってから、ケーブルやコネクタを揺すります。<br>5. 一瞬でも切れると回数が増え、音が鳴ります。</p>
+  <p class="note">0.1 ミリ秒より短い切れは数えません。10 秒ごとに約 0.25 秒、外部電圧の確認のために見張りを止めます。止めるときは本体の SW2 を短く押します。</p>
+</div>
 <div class="sheet" id="shCont"><button class="x"><i data-ic="close"></i></button>
   <p class="note"><b style="color:var(--ng)">電源の入った回路には当てないでください。保護回路はありません。</b></p>
 </div>
@@ -747,6 +779,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
   <div class="rg" data-for="plot"><button data-win="30">30秒</button><button data-win="120" class="on">2分</button><button data-win="600">10分</button><button id="btnPlotRun"><i data-ic="stop"></i>停止</button><button id="btnPlotClr"><i data-ic="trash"></i>クリア</button><button id="btnPlotCsv"><i data-ic="save"></i>CSV</button></div>
   <div class="rg sel" data-for="scope"><button id="btnRun" class="run"></button><button id="btnSingle"><i data-ic="single"></i>単発</button><button id="btnAuto"><i data-ic="auto"></i>自動</button><button data-sheet="shAxis"><i data-ic="axis"></i>時間/電圧</button><button data-sheet="shTrig"><i data-ic="trig"></i>トリガ</button><button id="btnCur"><i data-ic="curX"></i>カーソル</button><button data-sheet="shMath"><i data-ic="math"></i>演算/FFT</button><button data-sheet="shMore"><i data-ic="more"></i>その他</button></div>
   <div class="rg" data-for="cont"><button id="btnBeep" class="on"><i data-ic="sound"></i>音 ON</button><button id="btnZero"><i data-ic="zero"></i>ゼロ調整</button><button id="btnZeroClr"><i data-ic="zeroOff"></i>ゼロ解除</button><button data-sheet="shCont"><i data-ic="warn"></i>注意</button></div>
+  <div class="rg" data-for="brk"><button id="btnBkBeep" class="on"><i data-ic="sound"></i>音 ON</button><button id="btnBkTh"><i data-ic="trig"></i>判定 1kΩ</button><button id="btnBkClr"><i data-ic="trash"></i>回数を消す</button><button id="btnBkCsv"><i data-ic="save"></i>CSV</button><button data-sheet="shBrk"><i data-ic="warn"></i>使い方</button></div>
   <div class="rg" data-for="rs485"><button data-sheet="shTx"><i data-ic="send"></i>送信</button><button id="btnFrPause"><i data-ic="hold"></i>一時停止</button><button id="btnFrClr"><i data-ic="trash"></i>クリア</button><button id="btnFrCsv"><i data-ic="save"></i>CSV</button><button data-sheet="shBus"><i data-ic="rs485"></i>速度</button><button data-sheet="shView"><i data-ic="axis"></i>表示</button></div>
   <div class="rg" data-for="env"><button id="btnLogRun"><i data-ic="rec"></i>記録開始</button><button id="btnLogInt"><i data-ic="clock"></i>間隔 10秒</button><button id="btnLogWin"><i data-ic="axis"></i>表示 全部</button><button id="btnLogCsv"><i data-ic="save"></i>CSV</button><button id="btnLogClr"><i data-ic="trash"></i>消去</button></div>
   <div class="rg" data-for="info"></div>
@@ -785,7 +818,7 @@ let curMode=0,curC=0.3,curD=0.7,mathMode='off',fftOn=false,fftHann=true,fftMark=
 const PWS=[20,50,100,200,500,1000,2000,5000,10000,20000,50000,100000,200000], THS=[0,1,2,5,10,20,50,100,200,500,1000];
 const TT_NAME={E:'エッジ',P:'パルス幅',T:'タイムアウト',R:'ラント',W:'ウィンドウ',S:'スロープ',X:'RS-485',I:'休み後'};
 // アイコン（すべて自作の線画。絵文字や記号文字は使わない）
-const IC_P={menu:'M4 6h16M4 12h16M4 18h16',single:'M3 12h11M10 7l5 5-5 5M19 5v14',auto:'M5 19L12 5l7 14M8 14h8',axis:'M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3',trig:'M3 18h7V6h11M7 13l3-3 3 3',curX:'M8 3v18M16 3v18',curY:'M3 8h18M3 16h18',curXY:'M8 3v18M16 3v18M3 8h18M3 16h18',math:'M2 14c1.5-7 3-7 4.5 0s3 7 4.5 0M15 8h6M18 5v6M15 17h6',hold:'M8 5v14M16 5v14',reset:'M4 12a8 8 0 1 0 2.6-5.9M4 4v5h5',warn:'M12 3l10 18H2zM12 10v5M12 18v.4',volt:'M4 17a8 8 0 0 1 16 0M12 17l4-7M3 20h18',plot:'M3 20h18M3 20V4M6 15l4-5 4 3 5-7',scope:'M4 4h16a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zM6 12c1.5-5 3-5 4.5 0s3 5 4.5 0 2-3 3-3',cont:'M2 12h5l1.5-4 3 8 3-8 1.5 4h6',rs485:'M4 9h15l-3-3M20 15H5l3 3',info:'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 11v6M12 7.4v.4',close:'M6 6l12 12M18 6L6 18',minus:'M5 12h14',plus:'M5 12h14M12 5v14',edgeR:'M3 18h7V6h11M7 13l3-3 3 3',edgeF:'M3 6h7v12h11M7 11l3 3 3-3',edgeB:'M2 18h5V6h10v12h5',sound:'M4 10v4h4l5 4V6l-5 4zM17 9a4 4 0 0 1 0 6',zero:'M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM12 9v6M9 12h6',zeroOff:'M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM6.5 6.5l11 11',save:'M12 4v10M8 10l4 4 4-4M5 19h14',trash:'M5 7h14M9 7V4h6v3M7 7l1 13h8l1-13',link:'M7 7l10 10-5 5V2l5 5L7 17',temp:'M10 14V5a2 2 0 0 1 4 0v9a4 4 0 1 1-4 0zM12 17v-6',clock:'M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM12 8v4l3 2',chev:'M9 5l7 7-7 7',send:'M4 12l16-8-6 16-2.5-6.5z',copy:'M9 9h10v11H9zM5 15V4h10',expand:'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5',shrink:'M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5',brand:'M3 12h4l2-6 4 12 3-9 1.5 3H21'};
+const IC_P={brk:'M2 12h7M15 12h7M11 7l-2 5M15 12l-2 5',menu:'M4 6h16M4 12h16M4 18h16',single:'M3 12h11M10 7l5 5-5 5M19 5v14',auto:'M5 19L12 5l7 14M8 14h8',axis:'M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3',trig:'M3 18h7V6h11M7 13l3-3 3 3',curX:'M8 3v18M16 3v18',curY:'M3 8h18M3 16h18',curXY:'M8 3v18M16 3v18M3 8h18M3 16h18',math:'M2 14c1.5-7 3-7 4.5 0s3 7 4.5 0M15 8h6M18 5v6M15 17h6',hold:'M8 5v14M16 5v14',reset:'M4 12a8 8 0 1 0 2.6-5.9M4 4v5h5',warn:'M12 3l10 18H2zM12 10v5M12 18v.4',volt:'M4 17a8 8 0 0 1 16 0M12 17l4-7M3 20h18',plot:'M3 20h18M3 20V4M6 15l4-5 4 3 5-7',scope:'M4 4h16a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zM6 12c1.5-5 3-5 4.5 0s3 5 4.5 0 2-3 3-3',cont:'M2 12h5l1.5-4 3 8 3-8 1.5 4h6',rs485:'M4 9h15l-3-3M20 15H5l3 3',info:'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 11v6M12 7.4v.4',close:'M6 6l12 12M18 6L6 18',minus:'M5 12h14',plus:'M5 12h14M12 5v14',edgeR:'M3 18h7V6h11M7 13l3-3 3 3',edgeF:'M3 6h7v12h11M7 11l3 3 3-3',edgeB:'M2 18h5V6h10v12h5',sound:'M4 10v4h4l5 4V6l-5 4zM17 9a4 4 0 0 1 0 6',zero:'M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM12 9v6M9 12h6',zeroOff:'M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM6.5 6.5l11 11',save:'M12 4v10M8 10l4 4 4-4M5 19h14',trash:'M5 7h14M9 7V4h6v3M7 7l1 13h8l1-13',link:'M7 7l10 10-5 5V2l5 5L7 17',temp:'M10 14V5a2 2 0 0 1 4 0v9a4 4 0 1 1-4 0zM12 17v-6',clock:'M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM12 8v4l3 2',chev:'M9 5l7 7-7 7',send:'M4 12l16-8-6 16-2.5-6.5z',copy:'M9 9h10v11H9zM5 15V4h10',expand:'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5',shrink:'M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5',brand:'M3 12h4l2-6 4 12 3-9 1.5 3H21'};
 const IC_F={rec:'M12 6a6 6 0 1 0 0 12 6 6 0 0 0 0-12z',stop:'M6 6h12v12H6z',play:'M8 5l11 7-11 7z',left:'M15 5l-8 7 8 7z',right:'M9 5l8 7-8 7z',more:'M5 10.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zM12 10.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zM19 10.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3z'};
 function svg(n){ return IC_F[n]?'<svg viewBox="0 0 24 24"><path d="'+IC_F[n]+'" fill="currentColor"/></svg>':'<svg viewBox="0 0 24 24"><path d="'+(IC_P[n]||'')+'" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>'; }
 function ic(n){ return '<i class="ic">'+svg(n)+'</i>'; }
@@ -794,6 +827,7 @@ document.querySelectorAll('i[data-ic]').forEach(e=>e.innerHTML=svg(e.dataset.ic)
 let curA=0.3,curB=0.7,drag=null,lvDrag=null,lvSent=0,lastTap=0,geo=null;
 const VDIVS=[0.005,0.01,0.02,0.05,0.1,0.2,0.5,1,2,5,10,20];
 let beep=true,actx=null,osc=null,gain=null,contLast=0;
+let bkBeep=true,bkLog=[],bkEn=0,bkN=-1,bkBeepUntil=0,bkTh=1000,bkLast=null;   // r53: 断線検知
 const RNG=['±48V','±10V','±4.5V','±3V'],RES=['25mV','5mV','2.3mV','1.7mV'];
 let frames=[],frPause=false,baud=0;
 // 本体の通信設定はファームウェアを正とし、画面側の好みだけを保存する。
@@ -847,7 +881,7 @@ function setConn(){
   $('btnConn').className=connected?'':'pri'; $('btnDemo').style.display=connected&&!demo?'none':''; $('btnDemo').classList.toggle('on',!!demo); $('btnDemo').textContent=demo?'デモ終了':'デモ'; $('demoChip').style.display=demo?'':'none'; if(!connected) $('sub').innerHTML='<span class="chip dim">未接続</span>';
 }
 // アプリの版。情報の画面に出す（GitHub に上げた版が新しいかどうかを見分けるため）
-const APP_VER='2026-11-29 r52';
+const APP_VER='2026-12-04 r53';
 let fwNum=0, sentLog=[], lastErr='', nSb=0, keyInit=false;
 // 本体のボタン操作など 1 文字の命令。ファーム 1.14 以上は !KEY= の行で送る（1 文字のままだと、行の一部が欠けたときに誤動作するため）
 function sendKey(k){ return send(fwNum>=1.14?'!KEY='+k+'\n':k); }
@@ -940,13 +974,19 @@ function demoStart(){ US_NOM=US_NEW; TBMAP=null;
   demo.tm1.push(setInterval(()=>{
     const sg=DEMO_SIG[demo.sig], t=(Date.now()-demo.t0)/1000, mean=(sg.lo+sg.hi)/2+(demo.sig===4?-1.48:0), r=demoRange(sg.hi);
     handle({m:demo.mode,t:Date.now()-demo.t0,v:mean+demoNoise(r)+0.02*Math.sin(t/3),r:r,o:0});
+    if(demo.mode==='B'){                                     // r53: 断線検知のデモ。始めて 2 秒で監視中になり、ときどき短く切れる
+      const b=demo.bk||(demo.bk={t0:Date.now(),n:0,mx:0,tot:0,last:0,ev:[],th:1000,open:0});
+      const el=(Date.now()-b.t0)/1000, st=el<1?'CHK':el<2?'WAIT':'OK';
+      if(st==='OK'&&Math.random()<0.04){ const us=Math.round(Math.exp(Math.log(150)+Math.random()*Math.log(400))); b.n++; b.mx=Math.max(b.mx,us); b.tot+=us; b.last=Date.now(); b.ev.unshift([Date.now(),us]); if(b.ev.length>5) b.ev.pop(); }
+      handle({bk:1,s:st,n:b.n,mx:b.mx,tot:b.tot/1000,ago:b.n?Date.now()-b.last:-1,now:0,ohm:st==='OK'?4+Math.random()*2:-1,ext:0.003,th:b.th,el:st==='OK'?Math.floor(el-2):0,en:b.n,ev:b.ev.map(e=>[Date.now()-e[0],e[1]])});
+    }
     if(demo.mode==='C'){
       demo.contPh=(demo.contPh+1)%50; const p=demo.contPh;
       const s=p<5?'CHK':p<20?'OPEN':p<38?'SHORT':'R', ohm=s==='SHORT'?Math.max(0,3+Math.random()*4-demo.zero):s==='R'?470+Math.random()*6:0;
       handle({c:1,s:s,ohm:ohm,v:s==='OPEN'?3.251:ohm*0.00033,ext:0.003,zero:demo.zero});
     }
   },200));
-  demo.tm1.push(setInterval(()=>handle({st:1,mode:{V:'VOLT',P:'PLOT',S:'SCOPE',R:'RS485',C:'CONT',E:'ENV',I:'INFO'}[demo.mode],bat:4.03,soc:87,par:demo.par,txen:demo.txen?1:0,tc:26.1+1.5*Math.sin((Date.now()-demo.t0)/40000)+Math.random()*0.05,rh:31+4*Math.sin((Date.now()-demo.t0)/65000+1)+Math.random()*0.3,baud:demo.baud,fw:'1.25'}),1000));
+  demo.tm1.push(setInterval(()=>handle({st:1,mode:{V:'VOLT',P:'PLOT',S:'SCOPE',R:'RS485',C:'CONT',E:'ENV',I:'INFO',B:'BREAK'}[demo.mode],bat:4.03,soc:87,par:demo.par,txen:demo.txen?1:0,tc:26.1+1.5*Math.sin((Date.now()-demo.t0)/40000)+Math.random()*0.05,rh:31+4*Math.sin((Date.now()-demo.t0)/65000+1)+Math.random()*0.3,baud:demo.baud,fw:'1.25'}),1000));
   demo.tm1.push(setInterval(()=>{
     // Modbus RTU 風のやりとり（問い合わせと応答を交互に）
     const q=demo.seq++, ad=(q>>1)%3+1; let b=q%2===0?[ad,3,0,0x10,0,2]:[ad,3,4,(q*37)>>8&255,(q*37)&255,0,ad*10];
@@ -1019,7 +1059,9 @@ function demoTrig(f,us,PRE,maxI,d,lv,lv2){
 function demoCmd(c){
   if(c[0]==='!'){ const l=c.slice(1).trim();
     if(l.startsWith('KEY=')){ demoCmd(l[4]); return; }
-    if(l.startsWith('MODE=')){ demo.mode=l[5]; if(demo.mode!=='R') demo.txen=0; }
+    if(l.startsWith('MODE=')){ if(l[5]==='B'&&demo.mode!=='B') demo.bk=null; demo.mode=l[5]; if(demo.mode!=='R') demo.txen=0; }
+    else if(l==='BKC'){ if(demo.bk){ const b=demo.bk; b.n=0; b.mx=0; b.tot=0; b.ev=[]; b.t0=Date.now()-2000; } return; }
+    else if(l.startsWith('BKT=')){ if(demo.bk) demo.bk.th=parseInt(l.slice(4)); return; }
     else if(l.startsWith('TM=')) demo.tm=l[3];
     else if(l.startsWith('TE=')) demo.te=l[3];
     else if(l.startsWith('TL=')){ if(l[3]==='A') demo.tla=1; else { demo.tla=0; demo.tl=parseFloat(l.slice(3)); } }
@@ -1094,7 +1136,7 @@ function handle(o){
     $('iBaud').textContent=o.baud+' bps'; if(o.nmh!==undefined){ const nb=hexToBytes(o.nmh); devName=nb?new TextDecoder().decode(new Uint8Array(nb)):''; nameShow(); }
     rsPar=o.par||'N'; rsUerr=o.uerr|0; if(o.txen!==undefined) txEn=!!o.txen; rsShow();
     $('iRx').textContent=nLines+' / '+nErr; $('iSb').textContent=nSb+' / '+nBad; $('iSent').textContent=(sentLog.join('　')||'--')+'　｜ 書き込み（中央 / 最大）'+dbgStat(dbg.wr)+'　返事 '+dbgStat(dbg.ack)+'　送信待ち 最大 '+dbg.wqMax+'　やり直し '+dbg.retry; $('iErr').textContent=lastErr||'なし';
-    fwNum=parseFloat(o.fw)||0; if(!keyInit&&!demo){ keyInit=true; if(fwNum>=1.14) sendKey('u'); if(tab!=='cont') syncMode(); if(fwNum>=1.26) devSync(); }   // レンジを自動に戻しておく
+    fwNum=parseFloat(o.fw)||0; if(!keyInit&&!demo){ keyInit=true; if(fwNum>=1.14) sendKey('u'); if(tab!=='cont'&&tab!=='brk') syncMode(); if(fwNum>=1.26) devSync(); }   // レンジを自動に戻しておく
     if(parseFloat(o.fw)<0.99&&fwOk){ fwOk=false; msg('本体のファームが '+o.fw+' です。スコープの連続更新には 0.99 以上が必要です。'); }
   }else if(o.c){
     devMode='C'; contLast=Date.now();
@@ -1103,6 +1145,8 @@ function handle(o){
     $('contWord').textContent={SHORT:'導通',OPEN:'開放',R:'抵抗あり',VOLT:'電圧あり',CHK:'確認中',OFF:'停止中',FAULT:'電圧を検出'}[o.s]||o.s;
     $('contOhm').textContent=o.s==='OFF'?'本体の SW2 長押しで測定を始めます':o.s==='FAULT'?'外部電圧 '+fmtV(o.ext,1)+' V　本体の SW2 で解除':o.s==='VOLT'?'外部電圧 '+fmtV(o.ext,1)+' V':(o.s==='SHORT'||o.s==='R')?(o.ohm>=1000?(o.ohm/1000).toFixed(1)+' kΩ':o.ohm.toFixed(0)+' Ω')+(o.zero?'　ゼロ調整 '+o.zero.toFixed(0)+'Ω':''):'\u00a0';
     tone(short&&tab==='cont');
+  }else if(o.bk){
+    devMode='B'; contLast=Date.now(); brkShow(o); followDev();
   }else if(o.cfg){
     const keep=lvDrag!==null?cfg.tl:null, keepP=preDrag!==null?cfg.tp:null; const _ptb=cfg.tb, _prl=cfg.rl, _ptp=cfg.tp;
     const hold=(k,val)=>{ const q=pend[k]; if(!q) return false; if(Date.now()-q.at>60000||val===q.v){ if(val===q.v){ dbg.ack.push(Date.now()-q.at); if(dbg.ack.length>40) dbg.ack.shift(); } delete pend[k]; return false; } return true; };
@@ -1845,8 +1889,49 @@ function txSend(){
 
 // ---------- 導通の音 ----------
 function audioInit(){ if(actx) return; try{ const A=window.AudioContext||window.webkitAudioContext; actx=new A(); osc=actx.createOscillator(); gain=actx.createGain(); osc.frequency.value=2000; gain.gain.value=0; osc.connect(gain); gain.connect(actx.destination); osc.start(); }catch(e){} }
-function tone(on){ if(!gain) return; if(actx.state==='suspended') actx.resume(); gain.gain.value=(on&&beep)?0.15:0; }
+function tone(on,raw){ if(!gain) return; if(actx.state==='suspended') actx.resume(); gain.gain.value=(on&&(raw||beep))?0.15:0; }   // raw: 断線検知（音の ON / OFF は呼ぶ側で見る）
 setInterval(()=>{ if(Date.now()-contLast>700) tone(false); },300);
+
+// ---------- 断線検知（r53、本体のファーム 1.42 以上） ----------
+// 本体が 0.2 秒ごとに送ってくる行: s=状態、n=回数、mx=いちばん長い切れ（us）、tot=切れていた合計（ms）、ago=最後の切れが始まってからの時間（ms）、
+// now=いま切れている長さ（us）、ohm=いまの抵抗、ext=外部電圧、th=判定の抵抗、el=見張った時間（秒）、en=終わった切れの数、ev=新しい順に [何 ms 前に始まったか, 長さ us]
+function bkOk(){ return !!demo||fwNum>=1.42; }
+function bkDur(us){ return us<1000?us.toFixed(0)+' µs':us<100000?(us/1000).toFixed(1)+' ms':us<1000000?(us/1000).toFixed(0)+' ms':(us/1e6).toFixed(us<1e8?1:0)+' 秒'; }
+function bkSpan(sec){ sec=Math.floor(sec); return sec<60?sec+' 秒':sec<3600?Math.floor(sec/60)+' 分 '+(sec%60)+' 秒':Math.floor(sec/3600)+' 時間 '+Math.floor(sec%3600/60)+' 分'; }
+function bkClock(ms){ const d=new Date(ms),p=n=>String(n).padStart(2,'0'); return p(d.getHours())+':'+p(d.getMinutes())+':'+p(d.getSeconds()); }
+function bkThName(v){ return v>=1000?(v/1000)+'kΩ':v+'Ω'; }
+function brkShow(o){
+  const nowMs=Date.now(), en=o.en|0, ev=o.ev||[];
+  if(o.n<bkN||en<bkEn){ bkLog=[]; bkEn=0; }                 // 本体で回数が消された、または新しく始まった
+  if(en>bkEn){                                              // 新しく終わった切れを記録に足す（古い順に）
+    const add=Math.min(en-bkEn,ev.length);
+    for(let i=add-1;i>=0;i--) bkLog.push({k:en-i,at:nowMs-ev[i][0],us:ev[i][1]});
+    if(bkLog.length>200) bkLog.splice(0,bkLog.length-200);
+    bkEn=en;
+  }
+  if(bkN>=0&&o.n>bkN) bkBeepUntil=nowMs+350;                // 回数が増えたら短く鳴らす
+  bkN=o.n; bkLast=o;
+  if(o.th&&o.th!==bkTh){ bkTh=o.th; $('btnBkTh').innerHTML=ic('trig')+'判定 '+bkThName(bkTh); }
+  const run=o.s==='OK'||o.s==='OPEN', box=$('brkBox');
+  box.className=o.s==='FAULT'||o.s==='OPEN'||(run&&o.n>0)?'ng':o.s==='OK'?'ok':'';
+  const shown=run||o.n>0||o.el>0;
+  $('brkN').textContent=shown?String(o.n):'--';
+  $('brkWord').textContent={OFF:'停止中',CHK:'確認中',WAIT:'接続待ち',OK:'監視中',OPEN:'切れています',FAULT:'電圧を検出'}[o.s]||o.s;
+  $('brkSub').textContent=o.s==='OFF'?(o.n>0?'前回の結果です。本体の SW2 長押しで新しく始めます':'本体の SW2 長押しで始めます'):o.s==='FAULT'?'外部電圧 '+fmtV(o.ext,1)+' V　本体の SW2 で解除':o.s==='WAIT'?'両端をつないでください（判定 '+bkThName(o.th)+' 未満で開始）':o.s==='OPEN'?'切れてから '+bkDur(o.now):o.s==='OK'?(o.n>0?'最後の切れから '+bkSpan(o.ago/1000):'切れは見つかっていません')+(o.ohm>=0?'　いま '+o.ohm.toFixed(0)+' Ω':''):'\u00a0';
+  $('brkMax').textContent=o.n>0?bkDur(o.mx):'--';
+  $('brkTot').textContent=o.n>0?bkDur(o.tot*1000):'--';
+  $('brkEl').textContent=o.el>0?bkSpan(o.el):'--';
+  const rows=[]; if(o.s==='OPEN') rows.push('<div><span>いま</span><b>'+bkDur(o.now)+'（続いています）</b></div>');
+  for(let i=bkLog.length-1;i>=0&&rows.length<60;i--) rows.push('<div><span>'+bkClock(bkLog[i].at)+'</span><b>'+bkDur(bkLog[i].us)+'</b></div>');
+  $('brkList').innerHTML=rows.length?rows.join(''):'<div class="none">切れの記録はありません</div>';
+  tone(tab==='brk'&&bkBeep&&(o.s==='OPEN'||nowMs<bkBeepUntil),true);
+}
+function brkCsv(){
+  if(!bkLog.length){ msg('切れの記録がありません'); return; }
+  const p=n=>String(n).padStart(2,'0'), L=['no,date,time,length_us'];
+  for(const e of bkLog){ const d=new Date(e.at); L.push(e.k+','+d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+','+bkClock(e.at)+'.'+String(d.getMilliseconds()).padStart(3,'0')+','+e.us); }
+  const d=new Date(); saveCsv('break_'+d.getFullYear()+p(d.getMonth()+1)+p(d.getDate())+'_'+p(d.getHours())+p(d.getMinutes())+p(d.getSeconds())+'.csv',L.join('\n')+'\n');
+}
 
 // ---------- CSV ----------
 function saveCsv(name,text){
@@ -1855,7 +1940,7 @@ function saveCsv(name,text){
 }
 
 // ---------- 画面操作 ----------
-const TAB_NAME={volt:'電圧',plot:'プロット',scope:'スコープ',cont:'導通',rs485:'RS-485',env:'温湿度',info:'情報'};
+const TAB_NAME={volt:'電圧',plot:'プロット',scope:'スコープ',cont:'導通',brk:'断線',rs485:'RS-485',env:'温湿度',info:'情報'};
 // 脇のメニューから開く設定。同じボタンをもう一度押すか × で閉じる
 function sheet(id){
   document.querySelectorAll('.sheet').forEach(s=>s.classList.toggle('open',s.id===id&&!s.classList.contains('open')));
@@ -1864,21 +1949,22 @@ function sheet(id){
 document.querySelectorAll('[data-sheet]').forEach(b=>b.onclick=()=>sheet(b.dataset.sheet));
 document.querySelectorAll('.sheet .x').forEach(b=>b.onclick=()=>sheet(null));
 $('msg').onclick=()=>msg('');
-function syncMode(){ if(connected&&tab!=='scope'){ const md={volt:'V',plot:'P',cont:'C',rs485:'R',env:fwNum>=1.15?'E':'V',info:'I'}[tab]; if(md) gotoMode(md); } }
+function syncMode(){ if(connected&&tab!=='scope'){ const md={volt:'V',plot:'P',cont:'C',brk:bkOk()?'B':null,rs485:'R',env:fwNum>=1.15?'E':'V',info:'I'}[tab]; if(md) gotoMode(md); } }
 // r36: 本体のボタンで画面が変わったら、アプリの画面も合わせる。
 // アプリから切り替えた直後は、本体がまだ前の画面を知らせてくるので、切り替わるまで（最長 4 秒）は合わせない
-const TAB_OF={V:'volt',P:'plot',S:'scope',R:'rs485',C:'cont',E:'env',I:'info'}, MODE_OF={volt:'V',plot:'P',scope:'S',rs485:'R',cont:'C',env:'E',info:'I'};
+const TAB_OF={V:'volt',P:'plot',S:'scope',R:'rs485',C:'cont',E:'env',I:'info',B:'brk'}, MODE_OF={volt:'V',plot:'P',scope:'S',rs485:'R',cont:'C',env:'E',info:'I',brk:'B'};
 let modeWant=null, modeWantAt=0;
 function followDev(){
   if(!connected) return;
   if(modeWant){ if(devMode===modeWant||Date.now()-modeWantAt>4000) modeWant=null; else return; }
   const t=TAB_OF[devMode]; if(!t||t===tab) return;
   if(tab==='env'&&fwNum<1.15&&devMode==='V') return;       // 古い本体には温湿度の画面がなく、電圧の画面で代用している
+  if(tab==='brk'&&!bkOk()) return;                       // r53: 古い本体には断線検知がない。案内を出したまま、この画面にとどまる
   selectTab(t,true);
 }
 function selectTab(t,fromDev){
   if(document.body.classList.contains('scope-focus')) setFocus(false);
-  if(!fromDev){ modeWant=(t==='env'&&fwNum<1.15)?'V':MODE_OF[t]; modeWantAt=Date.now(); }
+  if(!fromDev){ modeWant=(t==='env'&&fwNum<1.15)?'V':(t==='brk'&&!bkOk())?null:MODE_OF[t]; modeWantAt=Date.now(); }
   tab=t; $('ttl').textContent=TAB_NAME[t]; sheet(null);
   document.querySelectorAll('[data-tab]').forEach(b=>b.classList.toggle('sel',b.dataset.tab===t));
   document.querySelectorAll('section').forEach(s=>s.classList.toggle('sel',s.id===t));
@@ -1892,9 +1978,10 @@ function selectTab(t,fromDev){
   if(t!=='rs485'&&txEn){ txEn=false; if(connected) send('!TXEN=0\n'); rsShow(); }
   // 本体の画面もアプリの画面に合わせる（スコープは scRequest が切り替える）。
   // 温湿度の画面はファーム 1.15 以上にある。それより前の本体では電圧の画面にする。導通から離れると測定電流も止まる
-  if(t==='cont') audioInit();
+  if(t==='cont'||t==='brk') audioInit();
+  if(t==='brk'&&!bkLast) brkNeed();
   syncMode();
-  if(t!=='cont') tone(false);
+  if(t!=='cont'&&t!=='brk') tone(false);
 }
 document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>selectTab(b.dataset.tab));
 $('btnDemo').onclick=()=>{ if(demo) demoStop(); else { demoStart(); sheet(null); } };
@@ -2086,6 +2173,17 @@ $('btnScPng').onclick=()=>{
   },'image/png');
 };
 $('btnBeep').onclick=()=>{beep=!beep; $('btnBeep').classList.toggle('on',beep); $('btnBeep').innerHTML=ic('sound')+(beep?'音 ON':'音 OFF'); audioInit();};
+// r53: 断線検知のボタン
+function brkNeed(){                                        // 本体からまだ何も届いていないときの表示
+  $('brkN').textContent='--'; $('brkBox').className='';
+  const old=connected&&!demo&&fwNum>0&&fwNum<1.42;
+  $('brkWord').textContent=old?'この本体では使えません':connected||demo?'確認中':'未接続';
+  $('brkSub').textContent=old?'本体のファームを 1.42 以上にしてください（いま '+fwNum.toFixed(2)+'）':connected||demo?'\u00a0':'本体につないでください';
+}
+$('btnBkBeep').onclick=()=>{ bkBeep=!bkBeep; $('btnBkBeep').classList.toggle('on',bkBeep); $('btnBkBeep').innerHTML=ic('sound')+(bkBeep?'音 ON':'音 OFF'); audioInit(); if(!bkBeep) tone(false); };
+$('btnBkTh').onclick=()=>{ const T=[100,1000,10000], v=T[(T.indexOf(bkTh)+1)%3]; bkTh=v; $('btnBkTh').innerHTML=ic('trig')+'判定 '+bkThName(v); send('!BKT='+v+'\n'); };
+$('btnBkClr').onclick=()=>{ bkLog=[]; bkEn=0; bkN=-1; send('!BKC\n'); };
+$('btnBkCsv').onclick=brkCsv;
 $('btnZero').onclick=()=>sendKey('x');
 $('btnZeroClr').onclick=()=>sendKey('X');
 $('btnFrClr').onclick=()=>{ sendKey('c'); frames=[]; nFr=0; drawFrames(); rsShow(); };
