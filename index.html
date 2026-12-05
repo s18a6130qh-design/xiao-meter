@@ -353,7 +353,7 @@ body.scope-focus #top,body.scope-focus #rail{display:none!important}
 body.scope-focus #stage{padding:0!important}
 body.scope-focus #scope.sel{gap:0}
 body.scope-focus #scope .scopeControls,body.scope-focus #scope .scopeStatus,body.scope-focus #scope .measTitle,
-body.scope-focus #scope #scMeas,body.scope-focus #scope #scCur,body.scope-focus #scope #scDec,body.scope-focus #scope #scViews{display:none!important}
+body.scope-focus #scope #scMeas,body.scope-focus #scope #scDec,body.scope-focus #scope #scViews{display:none!important}
 body.scope-focus #scPlotArea{min-height:0}
 body.scope-focus #scopeWaveWrap,body.scope-focus #fftWrap{border-radius:0}
 body.scope-focus #scFocusExit{display:flex;position:absolute;right:15px;top:12px;z-index:25;min-height:34px;padding:5px 11px;background:rgba(16,26,41,.86);border:1px solid #3a5873;border-radius:8px;font-size:12px;align-items:center;gap:5px}
@@ -561,6 +561,30 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
   #scDec{padding:2px 8px;max-height:52px}
   #scDec .dl{margin-top:2px}
 }
+/* r54: ボタン列（右、縦画面では下）は、メニューのボタンを押したときだけ出す */
+body:not(.rail-open) #rail{display:none!important}
+body.scope-focus.rail-open #rail{display:flex!important}
+#btnRail{flex:0 0 auto;width:38px;min-height:32px;padding:0;display:flex;align-items:center;justify-content:center;border-radius:9px}
+#btnRail i svg{width:19px;height:19px}
+#btnRail.on{background:var(--acc);border-color:var(--acc);color:#fff}
+.topName{cursor:pointer}
+/* r54: 波形の左下に、全画面・実行/停止・メニュー（全画面のときだけ）を並べる */
+#scFloat{position:absolute;left:8px;bottom:8px;z-index:6;display:flex;gap:6px}
+#scFloat button{position:static;width:34px;height:34px;min-height:0;padding:0;border-radius:9px;background:rgba(20,30,52,.72);border:1px solid #3a4c6e;color:#d5e3ff;display:flex;align-items:center;justify-content:center}
+#scFloat button:active{background:rgba(60,80,130,.85)}
+#scFloat button i svg{width:18px;height:18px}
+#scFloat #scRun2.run{border-color:#2f8f6b;color:#6fe3b0}
+#scFloat #scRun2.stop{border-color:#a04652;color:#ff8f95}
+#scFloat #scMenu{display:none}
+body.scope-focus #scFloat #scMenu{display:flex}
+#scFloat #scMenu.on{background:rgba(99,91,223,.9);border-color:#8f88f0;color:#fff}
+@media (orientation:portrait){ #scope.fft #scFloat{left:auto;right:8px;top:8px;bottom:auto} }
+@media (max-height:520px){ #scFloat{left:6px;bottom:6px} #scFloat button{width:30px;height:30px} }
+/* r54: 全画面でも、カーソルの読み取り値を波形の上に重ねて出す */
+body.scope-focus #scope{position:relative}
+body.scope-focus #scope #scCur{position:absolute;left:8px;bottom:50px;z-index:7;max-width:calc(100% - 76px);pointer-events:none;background:rgba(14,22,36,.86);border:1px solid #3a4c6e;color:#e6eefb;font-size:12px;line-height:1.45;padding:4px 8px;border-radius:8px}
+@media (orientation:portrait){ body.scope-focus #scope.fft #scCur{bottom:auto;top:50px} }
+@media (max-height:520px){ body.scope-focus #scope #scCur{bottom:42px;font-size:11px} }
 </style>
 </head>
 <body>
@@ -571,6 +595,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
   <span id="linkIc" title="接続状態"><i data-ic="link"></i></span>
   <span id="bat"><span id="batBody"><span id="batFill"></span></span><span id="batTxt">--</span></span>
   <button id="btnConn" class="pri">接続</button>
+  <button id="btnRail" aria-label="メニュー"><i data-ic="menu"></i></button>
 </div>
 <div id="main">
 <div id="stage">
@@ -612,7 +637,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
     <span class="scopeStatusSpacer"></span><span id="scRate">-- Sa/s</span>
     <span class="statusDivider"></span><span id="scPts">128 pts</span>
   </div>
-  <div id="scPlotArea"><button type="button" id="scFocus" aria-label="全画面表示"><i data-ic="expand"></i></button>
+  <div id="scPlotArea"><div id="scFloat"><button type="button" id="scFocus" aria-label="全画面表示"><i data-ic="expand"></i></button><button type="button" id="scRun2" class="run" aria-label="開始と停止"></button><button type="button" id="scMenu" aria-label="メニュー"><i data-ic="menu"></i></button></div>
     <div class="cw" id="scopeWaveWrap"><canvas id="cvScope"></canvas></div>
     <div class="cw" id="fftWrap" style="display:none"><canvas id="cvFft" style="touch-action:none"></canvas></div>
   </div>
@@ -825,6 +850,7 @@ function ic(n){ return '<i class="ic">'+svg(n)+'</i>'; }
 document.querySelectorAll('i[data-ic]').forEach(e=>e.innerHTML=svg(e.dataset.ic));
 
 let curA=0.3,curB=0.7,drag=null,lvDrag=null,lvSent=0,lastTap=0,geo=null;
+let probe=null;   // r54: タップした点（画面上の横位置 f）
 const VDIVS=[0.005,0.01,0.02,0.05,0.1,0.2,0.5,1,2,5,10,20];
 let beep=true,actx=null,osc=null,gain=null,contLast=0;
 let bkBeep=true,bkLog=[],bkEn=0,bkN=-1,bkBeepUntil=0,bkTh=1000,bkLast=null;   // r53: 断線検知
@@ -881,7 +907,7 @@ function setConn(){
   $('btnConn').className=connected?'':'pri'; $('btnDemo').style.display=connected&&!demo?'none':''; $('btnDemo').classList.toggle('on',!!demo); $('btnDemo').textContent=demo?'デモ終了':'デモ'; $('demoChip').style.display=demo?'':'none'; if(!connected) $('sub').innerHTML='<span class="chip dim">未接続</span>';
 }
 // アプリの版。情報の画面に出す（GitHub に上げた版が新しいかどうかを見分けるため）
-const APP_VER='2026-12-04 r53';
+const APP_VER='2026-12-05 r54';
 let fwNum=0, sentLog=[], lastErr='', nSb=0, keyInit=false;
 // 本体のボタン操作など 1 文字の命令。ファーム 1.14 以上は !KEY= の行で送る（1 文字のままだと、行の一部が欠けたときに誤動作するため）
 function sendKey(k){ return send(fwNum>=1.14?'!KEY='+k+'\n':k); }
@@ -1529,6 +1555,7 @@ function showRun(){
   const b=$('btnRun'); b.className=scState==='stop'?'stop':'run';
   b.innerHTML=scState==='stop'?ic('play')+'開始':scState==='single'?ic('stop')+'待機中':ic('stop')+'停止';
   $('btnSingle').classList.toggle('on',scState==='single');
+  const r2=$('scRun2'); r2.className=scState==='stop'?'stop':'run'; r2.innerHTML=ic(scState==='stop'?'play':'stop');   // r54
 }
 // 時間軸: 画面全体の時間 = 本体のサンプル間隔 × 127 ÷ hZoom。hZoom が範囲を外れたら本体の間隔を切り替える（見かけの倍率は連続）
 // r46: 記録が長い（4096 点以上）ときは、画面に「記録の 1/8 以上の点」が入る範囲でいちばん粗い間隔で取る。
@@ -1587,6 +1614,7 @@ function snapDiv(){ const cur=screenTime()/10, L=divOk(); if(!L.length) return; 
 function niceNum(val,dv){ if(Math.abs(val)<dv*1e-6) return '0'; const a=Math.abs(val); return val.toFixed(dv>=1?(a%1<1e-9?0:1):dv>=0.1?1:dv>=0.01?2:3); }
 function drawScope(){
   animReq=false;
+  const focusOn=document.body.classList.contains('scope-focus');   // r54
   // r48: 長い記録では、トリガ点を記録の中央に置く（前後に同じだけ余りを持たせ、左右どちらにもずらせるように）。
   //      それまでのトリガ位置が端に寄っていると、片側に 1 画面分も動かせなかった。画面上の位置は変えない。
   if(longRec()&&connected&&cfg.tp!==64&&preDrag===null&&!gesture){ hPan+=(64-cfg.tp)/127*screenTime(); cfg.tp=64; tpFixAt=Date.now(); send('!TP=64\n'); }
@@ -1657,7 +1685,7 @@ function drawScope(){
       let Ym=Y, lab='演算: '+mt.nm;
       if(mt.own){ let a=Infinity,b=-Infinity; mt.v.forEach(x=>{a=Math.min(a,x);b=Math.max(b,x);}); const sp=Math.max(b-a,1e-12), e=Math.pow(10,Math.floor(Math.log10(sp/6))), dv=[1,2,5,10].map(k=>k*e).find(d=>d*6>=sp), mid=Math.round((a+b)/2/dv)*dv; Ym=x=>H*(0.5-(x-mid)/(NY*dv)); lab+='　'+fmtU(dv,mt.u)+'/目盛'; }
       c.strokeStyle='#c58bff'; c.lineWidth=1.5; c.beginPath(); mt.v.forEach((y,i)=>{const px=XI(i),py=Ym(y); i?c.lineTo(px,py):c.moveTo(px,py);}); c.stroke();
-      c.fillStyle='#c58bff'; c.font='bold 11px -apple-system,sans-serif'; c.textAlign='left'; c.textBaseline='top'; c.fillText(lab,30,26);
+      c.fillStyle='#c58bff'; c.font='bold 11px -apple-system,sans-serif'; c.textAlign='left'; c.textBaseline='top'; c.fillText(lab,30,focusOn?46:26);
     }
     c.restore();
   }
@@ -1672,8 +1700,11 @@ function drawScope(){
   if(curMode&&sc){
     let h='';
     if(curMode&1){
-      [[curA,'#4cc2ff','A'],[curB,'#ff7ad9','B']].forEach(([f,col,nm])=>{ const x=W*f; c.strokeStyle=col; c.lineWidth=1.5; c.beginPath(); c.moveTo(x,0); c.lineTo(x,H); c.stroke();
-        c.fillStyle=col; c.fillRect(x-9,H-18,18,18); c.fillStyle='#04121f'; c.textAlign='center'; c.textBaseline='middle'; c.font='bold 12px -apple-system,sans-serif'; c.fillText(nm,x,H-9); });
+      // r54: 札（A・B）は下端に出す。左下のボタンや、全画面のときの読み取り値と重なるときは、その上に出す
+      const cr0=$('cvScope').getBoundingClientRect(), ovs=[$('scFloat'),focusOn?$('scCur'):null].filter(e=>e&&e.offsetWidth>0).map(e=>{ const r=e.getBoundingClientRect(); return [r.left-cr0.left,r.top-cr0.top,r.right-cr0.left,r.bottom-cr0.top]; });
+      const tagY=x=>{ let ty=H-18; for(let k=0;k<3;k++) for(const o of ovs) if(x+9>o[0]&&x-9<o[2]&&ty+18>o[1]&&ty<o[3]) ty=o[1]-21; return Math.max(0,ty); };
+      [[curA,'#4cc2ff','A'],[curB,'#ff7ad9','B']].forEach(([f,col,nm])=>{ const x=W*f, ty=tagY(x); c.strokeStyle=col; c.lineWidth=1.5; c.beginPath(); c.moveTo(x,0); c.lineTo(x,H); c.stroke();
+        c.fillStyle=col; c.fillRect(x-9,ty,18,18); c.fillStyle='#04121f'; c.textAlign='center'; c.textBaseline='middle'; c.font='bold 12px -apple-system,sans-serif'; c.fillText(nm,x,ty+9); });
       const at=f=>v[Math.min(n-1,Math.max(0,Math.round(IX(f))))], ta=(curA-D.tf)*D.st+D.pan, tb=(curB-D.tf)*D.st+D.pan, dt=Math.abs(tb-ta);
       h+='<b>A</b> '+(ta<0?'-':'')+fmtT(Math.abs(ta))+' / '+fmtV(at(curA),1)+'V　<u>B</u> '+(tb<0?'-':'')+fmtT(Math.abs(tb))+' / '+fmtV(at(curB),1)+'V　Δt '+fmtT(dt)+'　'+(dt>0?fmtHz(1e6/dt):'--');
     }
@@ -1685,6 +1716,17 @@ function drawScope(){
     }
     $('scCur').style.display='block'; $('scCur').innerHTML=h;
   } else $('scCur').style.display='none';
+  // r54: タップした点の時刻と電圧。画面上の位置で覚えるので、動かしている間は値が更新される
+  if(probe&&sc){
+    const i=Math.round(IX(probe.f)), inR=i>=0&&i<n, x=inR?XI(i):W*probe.f, t=inR?(i-cpos)*usPt:(probe.f-D.tf)*D.st+D.pan;
+    c.save(); c.strokeStyle='rgba(255,255,255,.55)'; c.lineWidth=1; c.setLineDash([3,3]); c.beginPath(); c.moveTo(x,0); c.lineTo(x,H); c.stroke(); c.setLineDash([]);
+    let y=H/2; if(inR){ y=Math.min(H-4,Math.max(4,Y(v[i]))); c.fillStyle='#fff'; c.beginPath(); c.arc(x,y,4,0,6.3); c.fill(); c.strokeStyle='#0b0f17'; c.lineWidth=1.5; c.stroke(); }
+    const txt=(t<0?'-':'+')+fmtT(Math.abs(t))+'　'+(inR?fmtV(v[i],1)+'V':'--');
+    c.font='bold 12px -apple-system,sans-serif'; const tw=c.measureText(txt).width+12, bx=Math.max(2,x+10+tw>W-58?x-10-tw:x+10), by=y-30<4?y+10:y-30;
+    c.fillStyle='rgba(11,15,23,.92)'; c.fillRect(bx,by,tw,20); c.strokeStyle='rgba(255,255,255,.5)'; c.lineWidth=1; c.strokeRect(bx+.5,by+.5,tw-1,19);
+    c.fillStyle='#fff'; c.textAlign='left'; c.textBaseline='top'; c.fillText(txt,bx+6,by+4); c.restore();
+    probe.t=t; probe.v=inR?v[i]:null;
+  }
   // 画面上の表示
   c.font='bold 12px -apple-system,sans-serif'; c.textBaseline='top';
   // r51: 遅い時間軸（1 回の取り込みが 0.6 秒以上）では、待っている間に「1 回の取り込みにかかる時間」を出す
@@ -1692,6 +1734,9 @@ function drawScope(){
   if(sc&&sc.cl){ stt+='　範囲外'; col='#ff6b6b'; }
   else if(sc&&sc.lt>2){ stt+='　間隔の乱れ '+sc.lt+' 点'; }
   const tw=c.measureText(stt).width+12; c.fillStyle='rgba(11,15,23,.85)'; c.fillRect(26,4,tw,19); c.fillStyle=col; c.textAlign='left'; c.fillText(stt,32,7);
+  // r54: 全画面のときは上の枠（時間軸・電圧軸）が見えないので、目盛と、画面の左端・右端の時刻を波形の上に出す
+  if(focusOn){ const sg=t=>(t<0?'-':'+')+fmtT(Math.abs(t)), s2=fmtT(D.st/NX)+'/目盛　'+fmtD(D.vDiv)+'/目盛　'+sg(-D.tf*D.st+D.pan)+' 〜 '+sg((1-D.tf)*D.st+D.pan);
+    c.font='bold 11px -apple-system,sans-serif'; const w2=c.measureText(s2).width+12; c.fillStyle='rgba(11,15,23,.85)'; c.fillRect(26,25,w2,18); c.fillStyle='#cfe0ff'; c.fillText(s2,32,28); c.font='bold 12px -apple-system,sans-serif'; }
   $('scInfoA').textContent=fmtT(D.st/NX)+'/目盛　'+fmtD(D.vDiv)+'/目盛'+(vAuto?'(自動)':'')+(sc&&n>128?'　'+n+'点':''); $('scInfoT').textContent=TT_NAME[cfg.tt||'E']+(cfg.tt==='X'?'':' '+(cfg.te==='F'?'下り':cfg.te==='B'?'両方':'上り')+' '+fmtV(lv,1)+'V'+(cfg.tla?'(自動)':''))+('PS'.includes(cfg.tt)?' '+(cfg.pc==='G'?'>':'<')+fmtT(cfg.pw):cfg.tt==='T'?' '+fmtT(cfg.pw):'');
   // 測定値
   if(sc){
@@ -1759,7 +1804,7 @@ function drawScope(){
     else if((curMode&1)&&Math.abs(fx-curB)*w<26) drag={k:'B'};
     else if((curMode&2)&&Math.abs(fy-curC)*h<26&&Math.abs(fy-curC)<=Math.abs(fy-curD)) drag={k:'C'};
     else if((curMode&2)&&Math.abs(fy-curD)*h<26) drag={k:'D'};
-    else drag={k:'pan',x:fx,y:fy,c:vCen,p:cfg.tp,pan0:hPan,view:(scState==='stop'||longRec())&&sc&&D&&((sc.Nfull||sc.v.length)*(sc.usBase||sc.us||1)>D.st*1.03||(scState==='stop'&&hZoom<0.999)),moved:false};   // r52: 止めていて、記録全体が画面に入っているとき（画面のほうが広い）は、左右に動かしてもトリガ位置を変えない
+    else drag={k:'pan',x:fx,y:fy,c:vCen,p:cfg.tp,pan0:hPan,view:(scState==='stop'||longRec())&&sc&&D&&((sc.Nfull||sc.v.length)*(sc.usBase||sc.us||1)>D.st*1.03||(scState==='stop'&&hZoom<0.999)),moved:false}; tap.k=drag.k; tap.w=w;   // r52: 止めていて、記録全体が画面に入っているとき（画面のほうが広い）は、左右に動かしてもトリガ位置を変えない
   });
   cv.addEventListener('pointermove',e=>{
     if(!pts.has(e.pointerId)) return; e.preventDefault();
@@ -1794,9 +1839,15 @@ function drawScope(){
   const up=e=>{ pts.delete(e.pointerId);
     if(pts.size<2){ if(pinch&&pinch.hor){ const st1=screenTime(), fm=pinch.fm; snapDiv(); if(scState==='stop'||longRec()){ if(pinch.trig) hPan*=screenTime()/st1; else hPan+=(fm-cfg.tp/127)*(st1-screenTime()); } drawScope(); } pinch=null; }
     if(pts.size===0){ gesture=false; const now=Date.now(), tp0=tap; tap=null; finish();
-      if(e.type==='pointerup'&&tp0&&tp0.ok&&now-tp0.t<280){
-        if(now-lastTap<380&&Math.hypot(tp0.x-lastX,tp0.y-lastY)<36){ lastTap=0; autoView(); }
-        else { lastTap=now; lastX=tp0.x; lastY=tp0.y; }
+      // r54: 動かさずに離した 1 本指（0.7 秒まで）は、その点の時刻と電圧を出す。同じ場所をもう一度タップすると消える。
+      //      すばやい 2 回タップ（自動に戻す）は今までどおり。トリガの印やカーソルをつかんだときは出さない。
+      if(e.type==='pointerup'&&tp0&&tp0.ok&&now-tp0.t<700){
+        const quick=now-tp0.t<280;
+        if(quick&&now-lastTap<380&&Math.hypot(tp0.x-lastX,tp0.y-lastY)<36){ lastTap=0; probe=null; autoView(); }
+        else {
+          if(quick){ lastTap=now; lastX=tp0.x; lastY=tp0.y; } else lastTap=0;
+          if(tp0.k==='pan'&&sc){ const f=tp0.x/tp0.w; probe=(probe&&Math.abs(probe.f-f)*tp0.w<24)?null:{f}; drawScope(); }
+        }
       } else lastTap=0;
     } };
   cv.addEventListener('pointerup',up); cv.addEventListener('pointercancel',up);
@@ -1948,6 +1999,18 @@ function sheet(id){
 }
 document.querySelectorAll('[data-sheet]').forEach(b=>b.onclick=()=>sheet(b.dataset.sheet));
 document.querySelectorAll('.sheet .x').forEach(b=>b.onclick=()=>sheet(null));
+// r54: ボタン列は、メニューのボタン（上の右端。全画面のときは波形の左下）を押したときだけ出す。もう一度押すか、波形やグラフに触れると隠れる
+function railOpen(){ return document.body.classList.contains('rail-open'); }
+function setRail(on){
+  document.body.classList.toggle('rail-open',on); $('btnRail').classList.toggle('on',on); $('scMenu').classList.toggle('on',on);
+  requestAnimationFrame(()=>{ if(tab==='env') drawEnv(); if(tab==='plot') drawPlot(); if(tab==='scope') drawScope(); });
+}
+$('btnRail').onclick=()=>setRail(!railOpen());
+$('scMenu').onclick=()=>setRail(!railOpen());
+$('scRun2').onclick=()=>$('btnRun').click();
+document.querySelector('.topName').onclick=()=>sheet('shMenu');   // 画面の名前を押すと、画面の一覧
+// 波形やグラフに触れたら隠す。その 1 回は、ほかの操作（ずらす、値を出す）として扱わない
+$('stage').addEventListener('pointerdown',e=>{ if(railOpen()&&e.target.tagName==='CANVAS'){ e.stopPropagation(); e.preventDefault(); setRail(false); } },true);
 $('msg').onclick=()=>msg('');
 function syncMode(){ if(connected&&tab!=='scope'){ const md={volt:'V',plot:'P',cont:'C',brk:bkOk()?'B':null,rs485:'R',env:fwNum>=1.15?'E':'V',info:'I'}[tab]; if(md) gotoMode(md); } }
 // r36: 本体のボタンで画面が変わったら、アプリの画面も合わせる。
@@ -2047,7 +2110,12 @@ $('tbDn').onclick=()=>tbStep(-1); $('tbUp').onclick=()=>tbStep(1);
 function vdStep(d){ vAuto=false; let i=d>0?VDIVS.findIndex(x=>x>vDiv*1.01):VDIVS.length-1-[...VDIVS].reverse().findIndex(x=>x<vDiv*0.99); if(i<0||i>=VDIVS.length) return; vDiv=VDIVS[i]; saveUiPrefs(); drawScope(); }
 $('vdDn').onclick=()=>vdStep(-1); $('vdUp').onclick=()=>vdStep(1); $('vdBox').onclick=()=>{ vAuto=true; saveUiPrefs(); drawScope(); };
 const CUR_NAME=[ic('curX')+'カーソル',ic('curX')+'時間',ic('curY')+'電圧',ic('curXY')+'時間+電圧'];
-$('btnCur').onclick=()=>{ curMode=(curMode+1)%4; $('btnCur').classList.toggle('on',curMode>0); $('btnCur').innerHTML=CUR_NAME[curMode]; saveUiPrefs(); drawScope(); requestAnimationFrame(drawScope); };
+// r54: カーソルは画面上の位置で覚えているので、画面の外には出ない。ただ、端に寄っているとつかみにくいので、
+//      出すときに、端（4% 以内）にあるか 2 本が重なっていたら、画面の 1/3 と 2/3 に置き直す
+function curFix(){ const bad=f=>f<0.04||f>0.96;
+  if((curMode&1)&&(bad(curA)||bad(curB)||Math.abs(curA-curB)<0.02)){ curA=1/3; curB=2/3; }
+  if((curMode&2)&&(bad(curC)||bad(curD)||Math.abs(curC-curD)<0.02)){ curC=1/3; curD=2/3; } }
+$('btnCur').onclick=()=>{ curMode=(curMode+1)%4; curFix(); $('btnCur').classList.toggle('on',curMode>0); $('btnCur').innerHTML=CUR_NAME[curMode]; saveUiPrefs(); drawScope(); requestAnimationFrame(drawScope); };
 document.querySelectorAll('#segMath button').forEach(b=>b.onclick=()=>{ mathMode=b.dataset.v; setSeg('segMath',mathMode); saveUiPrefs(); drawScope(); });
 // r37: FFT は波形と同時に表示する（縦画面は上下、横画面は左右）
 function fftShow(){
