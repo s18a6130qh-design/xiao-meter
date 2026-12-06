@@ -725,6 +725,8 @@ body.scope-focus #scope #scCur{position:absolute;left:8px;bottom:50px;z-index:7;
   </div>
   <div class="lbl" style="margin-top:6px">記録の長さ</div>
   <div class="g"><div class="seg" id="segRl"><button data-v="128">128</button><button data-v="256">256</button><button data-v="512">512</button><button data-v="1024">1024</button><button data-v="4096">4096</button><button data-v="16384">16384</button></div></div>
+  <div class="g" id="pkRow" style="display:none"><button id="btnPk">ピーク検出</button></div>
+  <div class="note" id="pkNote" style="display:none">点と点の間の短いパルスやひげも残します（2 点ごとに、その間の最小と最大）。実効値・平均・FFT は参考値になります。1.2µs/点 では効きません。</div>
 </div>
 <div class="sheet" id="shTrig"><button class="x"><i data-ic="close"></i></button>
   <div class="g"><div class="seg wrap" id="segTt"><button data-v="E">エッジ</button><button data-v="P">パルス幅</button><button data-v="T">タイムアウト</button><button data-v="R">ラント</button><button data-v="W">ウィンドウ</button><button data-v="S">スロープ</button><button data-v="I">休み後</button><button data-v="X">RS-485</button></div></div>
@@ -733,8 +735,12 @@ body.scope-focus #scope #scCur{position:absolute;left:8px;bottom:50px;z-index:7;
     <div class="g"><div class="seg" id="segTm"><button data-v="A">オート</button><button data-v="N">ノーマル</button></div></div>
   </div>
   <div class="two" id="pwRow">
-    <div class="g" id="pcBox"><div class="seg" id="segPc"><button data-v="G">より長い</button><button data-v="L">より短い</button></div></div>
+    <div class="g" id="pcBox"><div class="seg" id="segPc"><button data-v="G">より長い</button><button data-v="L">より短い</button><button data-v="R" id="btnPcR">範囲</button></div></div>
     <div class="g"><div class="knob"><button id="pwDn"><i data-ic="left"></i></button><div><span id="pwLbl">時間</span><b id="pwVal">1.00ms</b></div><button id="pwUp"><i data-ic="right"></i></button></div></div>
+  </div>
+  <div class="two" id="pw2Row" style="display:none">
+    <div class="g"><div class="note">下限より長く、上限より短いときに掛けます</div></div>
+    <div class="g"><div class="knob"><button id="pw2Dn"><i data-ic="left"></i></button><div><span>上限</span><b id="pw2Val">2.00ms</b></div><button id="pw2Up"><i data-ic="right"></i></button></div></div>
   </div>
   <div class="two">
     <div class="g g2"><button id="btnLvAuto">レベル自動</button><button id="btnTpMid">位置を中央へ</button></div>
@@ -865,7 +871,7 @@ let curMode=0,curC=0.3,curD=0.7,mathMode='off',fftOn=false,fftHann=true,fftMark=
 // r55: 自動測定の項目と、選んだ測定（名前。'' = なし）、その測定が波形のどこを測ったか
 const MEAS_NAMES=['Vpp','周波数','実効値','デューティ','最小','最大','平均','交流実効値','周期','立上り','立下り','正の幅','負の幅'];
 let measSel='',measGeo=null;
-const PWS=[20,50,100,200,500,1000,2000,5000,10000,20000,50000,100000,200000], THS=[0,1,2,5,10,20,50,100,200,500,1000];
+const PWS_OLD=[20,50,100,200,500,1000,2000,5000,10000,20000,50000,100000,200000], PWS_NEW=[3,5,10,20,50,100,200,500,1000,2000,5000,10000,20000,50000,100000,200000], THS=[0,1,2,5,10,20,50,100,200,500,1000];
 const TT_NAME={E:'エッジ',P:'パルス幅',T:'タイムアウト',R:'ラント',W:'ウィンドウ',S:'スロープ',X:'RS-485',I:'休み後'};
 // アイコン（すべて自作の線画。絵文字や記号文字は使わない）
 const IC_P={filt:'M4 5h16l-6 7v6l-4 2v-8z',sum:'M4 6h9M4 12h9M4 18h9M17 6h3M17 12h3M17 18h3',meas:'M3 18h18M5 18v-4M9 18v-8M13 18v-4M17 18v-8M21 18v-4',brk:'M2 12h7M15 12h7M11 7l-2 5M15 12l-2 5',menu:'M4 6h16M4 12h16M4 18h16',single:'M3 12h11M10 7l5 5-5 5M19 5v14',auto:'M5 19L12 5l7 14M8 14h8',axis:'M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3',trig:'M3 18h7V6h11M7 13l3-3 3 3',curX:'M8 3v18M16 3v18',curY:'M3 8h18M3 16h18',curXY:'M8 3v18M16 3v18M3 8h18M3 16h18',math:'M2 14c1.5-7 3-7 4.5 0s3 7 4.5 0M15 8h6M18 5v6M15 17h6',hold:'M8 5v14M16 5v14',reset:'M4 12a8 8 0 1 0 2.6-5.9M4 4v5h5',warn:'M12 3l10 18H2zM12 10v5M12 18v.4',volt:'M4 17a8 8 0 0 1 16 0M12 17l4-7M3 20h18',plot:'M3 20h18M3 20V4M6 15l4-5 4 3 5-7',scope:'M4 4h16a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zM6 12c1.5-5 3-5 4.5 0s3 5 4.5 0 2-3 3-3',cont:'M2 12h5l1.5-4 3 8 3-8 1.5 4h6',rs485:'M4 9h15l-3-3M20 15H5l3 3',info:'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 11v6M12 7.4v.4',close:'M6 6l12 12M18 6L6 18',minus:'M5 12h14',plus:'M5 12h14M12 5v14',edgeR:'M3 18h7V6h11M7 13l3-3 3 3',edgeF:'M3 6h7v12h11M7 11l3 3 3-3',edgeB:'M2 18h5V6h10v12h5',sound:'M4 10v4h4l5 4V6l-5 4zM17 9a4 4 0 0 1 0 6',zero:'M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM12 9v6M9 12h6',zeroOff:'M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM6.5 6.5l11 11',save:'M12 4v10M8 10l4 4 4-4M5 19h14',trash:'M5 7h14M9 7V4h6v3M7 7l1 13h8l1-13',link:'M7 7l10 10-5 5V2l5 5L7 17',temp:'M10 14V5a2 2 0 0 1 4 0v9a4 4 0 1 1-4 0zM12 17v-6',clock:'M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM12 8v4l3 2',chev:'M9 5l7 7-7 7',send:'M4 12l16-8-6 16-2.5-6.5z',copy:'M9 9h10v11H9zM5 15V4h10',expand:'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5',shrink:'M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5',brand:'M3 12h4l2-6 4 12 3-9 1.5 3H21'};
@@ -942,7 +948,7 @@ function setConn(){
   $('btnConn').className=connected?'':'pri'; $('btnDemo').style.display=connected&&!demo?'none':''; $('btnDemo').classList.toggle('on',!!demo); $('btnDemo').textContent=demo?'デモ終了':'デモ'; $('demoChip').style.display=demo?'':'none'; if(!connected) $('sub').innerHTML='<span class="chip dim">未接続</span>';
 }
 // アプリの版。情報の画面に出す（GitHub に上げた版が新しいかどうかを見分けるため）
-const APP_VER='2026-12-06 r57';
+const APP_VER='2026-12-06 r58a';
 let fwNum=0, sentLog=[], lastErr='', nSb=0, keyInit=false;
 // 本体のボタン操作など 1 文字の命令。ファーム 1.14 以上は !KEY= の行で送る（1 文字のままだと、行の一部が欠けたときに誤動作するため）
 function sendKey(k){ return send(fwNum>=1.14?'!KEY='+k+'\n':k); }
@@ -1001,7 +1007,10 @@ function showCfg(){
   setSeg('segRl',String(cfg.rl||128));
   const tt=cfg.tt||'E'; setSeg('segTt',tt); setSeg('segPc',cfg.pc);
   $('pwRow').style.display='PTSI'.includes(tt)?'':'none'; $('pcBox').style.visibility='PS'.includes(tt)?'':'hidden';
-  $('pwLbl').textContent=tt==='P'?'パルス幅':tt==='T'?'待つ時間':tt==='I'?'休み':'遷移時間'; $('pwVal').textContent=fmtT(cfg.pw); $('thVal').textContent=cfg.th?fmtT(cfg.th*1000):'なし';
+  const rng=cfg.pc==='R'&&'PS'.includes(tt);   // r58: 範囲
+  $('btnPcR').style.display=fw148()?'':'none'; $('pw2Row').style.display=rng?'':'none'; if(cfg.pw2!==undefined) $('pw2Val').textContent=fmtT(cfg.pw2);
+  $('pwLbl').textContent=(tt==='P'?'パルス幅':tt==='T'?'待つ時間':tt==='I'?'休み':'遷移時間')+(rng?' 下限':''); $('pwVal').textContent=fmtT(cfg.pw);
+  $('pkRow').style.display=cfg.pk!==undefined?'':'none'; $('pkNote').style.display=cfg.pk?'':'none'; $('btnPk').classList.toggle('on',!!cfg.pk); $('thVal').textContent=cfg.th?fmtT(cfg.th*1000):'なし';
   $('segTe').style.opacity=tt==='X'?0.35:1; document.querySelector('#segTe [data-v=B]').style.display='EW'.includes(tt)?'':'none';
 }
 function fmtT(us){ return us<999.5?us.toFixed(us<99.95?1:0)+'µs':us<999500?(us/1000).toFixed(us<9995?2:us<99950?1:0)+'ms':(us/1e6).toFixed(2)+'s'; }   // r55: 丸めたあとの値で単位を決める
@@ -1009,6 +1018,8 @@ function fmtD(v){ return Math.abs(v)<1?(v*1000).toFixed(0)+'mV':v.toFixed(Math.a
 
 // ---------- デモ（本体なしで動きを確かめる。本体と同じ形式のデータを作って handle() に渡す） ----------
 let demo=null;
+const fw148=()=>cfg&&cfg.pw2!==undefined;   // r58: ファーム 1.48〜（範囲・ピーク検出・下限 3us）
+const pwList=()=>fw148()?PWS_NEW:PWS_OLD;
 const DEMO_SIG=[
   {n:'方形波 1kHz',lo:0.1,hi:4.9,f:t=>((t*1000)%1<0.5?4.9:0.1)},
   {n:'正弦波 150Hz',lo:0.5,hi:4.5,f:t=>2.5+2*Math.sin(2*Math.PI*150*t)},
@@ -1026,10 +1037,10 @@ const DEMO_SIG=[
 const DEMO_US=[8,10,20,50,100,200,500,1000,2000,2,5,1.2];   // r57: 本体の番号の並び
 function demoRange(v){ v=Math.abs(v); return v<3.2?3:v<4.3?2:v<9.6?1:0; }
 function demoNoise(r){ return (Math.random()-0.5)*[0.03,0.006,0.003,0.002][r]; }
-function demoCfg(){ handle({cfg:1,tm:demo.tm,te:demo.te,tla:demo.tla,tl:demo.tl,tb:demo.tb,tp:demo.tp,stm:demo.st,mode:demo.mode,tt:demo.tt,pc:demo.pc,pw:demo.pw,tl2a:demo.tl2a,tl2:demo.tl2,th:demo.th,rl:demo.rl}); }
+function demoCfg(){ handle({cfg:1,tm:demo.tm,te:demo.te,tla:demo.tla,tl:demo.tl,tb:demo.tb,tp:demo.tp,stm:demo.st,mode:demo.mode,tt:demo.tt,pc:demo.pc,pw:demo.pw,pw2:demo.pw2,pk:demo.pk,tl2a:demo.tl2a,tl2:demo.tl2,th:demo.th,rl:demo.rl}); }
 function demoStart(){ US_NOM=US_NEW; TBMAP=null;
   if(connected&&!demo) return;
-  demo={mode:'V',tb:3,tm:'A',te:'R',tla:1,tl:2.5,tp:64,tt:'E',pc:'G',pw:1000,tl2a:1,tl2:0.5,th:0,rl:128,st:0,sig:0,id:0,sent:-1,baud:38400,par:'N',txen:0,seq:0,zero:0,contPh:0,t0:Date.now(),tm1:[]};
+  demo={mode:'V',tb:3,tm:'A',te:'R',tla:1,tl:2.5,tp:64,tt:'E',pc:'G',pw:1000,pw2:2000,pk:0,tl2a:1,tl2:0.5,th:0,rl:128,st:0,sig:0,id:0,sent:-1,baud:38400,par:'N',txen:0,seq:0,zero:0,contPh:0,t0:Date.now(),tm1:[]};
   connected=true; setConn();  $('demoRow').style.display='flex';
   msg('');
   demo.tm1.push(setInterval(()=>{
@@ -1131,6 +1142,8 @@ function demoCmd(c){
     else if(l.startsWith('TT=')) demo.tt=l[3];
     else if(l.startsWith('PC=')) demo.pc=l[3];
     else if(l.startsWith('PW=')) demo.pw=parseInt(l.slice(3));
+    else if(l.startsWith('PW2=')) demo.pw2=parseInt(l.slice(4));
+    else if(l.startsWith('PK=')) demo.pk=+l[3];
     else if(l.startsWith('TH=')) demo.th=parseInt(l.slice(3));
     else if(l.startsWith('TB=')){ const t=parseInt(l.slice(3)); if(t>=0&&t<DEMO_US.length) demo.tb=t; }
     else if(l.startsWith('TP=')) demo.tp=Math.min(123,Math.max(4,parseInt(l.slice(3))));
@@ -1172,7 +1185,7 @@ function handle(o){
     // r44（ファーム 1.34〜）: 本体は長い記録を持ち、画面に要る範囲だけを送る。N=記録全体の点数、vs=範囲の先頭、vc=範囲の点数、vd=最小・最大にまとめた
     { const N=o.N!==undefined?o.N|0:v.length, vs=o.vs|0, vc=o.vc!==undefined?o.vc|0:v.length, step=vc/v.length;
       if(o.N!==undefined&&fwRl&&cfg.rl!==N&&N>=128&&!pend.RL&&!gesture){ cfg.rl=N; showCfg(); }   // r48: 本体の実際の記録の長さに合わせる
-      o.Nfull=N; o.vs=vs; o.step=step; o.dec=!!o.vd; o.usBase=o.us; o.preFull=o.pre; o.us=o.us*step; o.pre=Math.round((o.pre-vs)/step); }
+      o.Nfull=N; o.vs=vs; o.step=step; o.dec=!!o.vd||!!o.pk; o.usBase=o.us; o.preFull=o.pre; o.us=o.us*step; o.pre=Math.round((o.pre-vs)/step); }
   }
   if(typeof o.m==='string'){
     devMode=o.m; followDev();
@@ -1464,7 +1477,7 @@ function drawFft(v,us){
   c.restore();
   c.textAlign='left'; c.textBaseline='top'; c.fillStyle='#c58bff'; c.font='bold 11px -apple-system,sans-serif'; c.fillText('FFT  dBV',L+4,3);
   c.fillStyle='#ffd24a'; c.font='11px -apple-system,sans-serif'; c.fillText('最大 '+fmtHz(pf)+'  '+pdb.toFixed(1)+'dBV',L+62,3);
-  c.fillStyle='#8a97b4'; c.textAlign='right'; c.fillText((span/8).toFixed(span<40?1:0)+'dB/目盛　1 本あたり '+fmtHz(fs/n)+(n!==n0?'（'+n0+' 点）':''),W-6,17);
+  c.fillStyle='#8a97b4'; c.textAlign='right'; c.fillText((span/8).toFixed(span<40?1:0)+'dB/目盛　1 本あたり '+fmtHz(fs/n)+(n!==n0?'（'+n0+' 点）':'')+(sc&&sc.pk?'　ピーク検出のため参考':''),W-6,17);
 }
 // ---------- r38: UART 解読 ----------
 const DEC_KEY='xm_dec';
@@ -1862,7 +1875,7 @@ function drawScope(){
   // r54: 全画面のときは上の枠（時間軸・電圧軸）が見えないので、目盛と、画面の左端・右端の時刻を波形の上に出す
   if(focusOn){ const sg=t=>(t<0?'-':'+')+fmtT(Math.abs(t)), s2=fmtT(D.st/NX)+'/目盛　'+fmtD(D.vDiv)+'/目盛　'+sg(-D.tf*D.st+D.pan)+' 〜 '+sg((1-D.tf)*D.st+D.pan);
     c.font='bold 11px -apple-system,sans-serif'; const w2=c.measureText(s2).width+12; c.fillStyle='rgba(11,15,23,.85)'; c.fillRect(26,25,w2,18); c.fillStyle='#cfe0ff'; c.fillText(s2,32,28); c.font='bold 12px -apple-system,sans-serif'; }
-  $('scInfoA').textContent=fmtT(D.st/NX)+'/目盛　'+fmtD(D.vDiv)+'/目盛'+(vAuto?'(自動)':'')+(sc&&n>128?'　'+n+'点':''); $('scInfoT').textContent=TT_NAME[cfg.tt||'E']+(cfg.tt==='X'?'':' '+(cfg.te==='F'?'下り':cfg.te==='B'?'両方':'上り')+' '+fmtV(lv,1)+'V'+(cfg.tla?'(自動)':''))+('PS'.includes(cfg.tt)?' '+(cfg.pc==='G'?'>':'<')+fmtT(cfg.pw):cfg.tt==='T'?' '+fmtT(cfg.pw):'');
+  $('scInfoA').textContent=fmtT(D.st/NX)+'/目盛　'+fmtD(D.vDiv)+'/目盛'+(vAuto?'(自動)':'')+(sc&&n>128?'　'+n+'点':'')+(sc&&sc.pk?'　ピーク':''); $('scInfoT').textContent=TT_NAME[cfg.tt||'E']+(cfg.tt==='X'?'':' '+(cfg.te==='F'?'下り':cfg.te==='B'?'両方':'上り')+' '+fmtV(lv,1)+'V'+(cfg.tla?'(自動)':''))+('PS'.includes(cfg.tt)?' '+(cfg.pc==='R'?fmtT(cfg.pw)+'〜'+fmtT(cfg.pw2):(cfg.pc==='G'?'>':'<')+fmtT(cfg.pw)):cfg.tt==='T'?' '+fmtT(cfg.pw):'');
   // 測定値
   if(sc){
     const M=scMeasCalc(v,n,sc.us,mn,mx,avg,IX(0.5)); measVals=M.vals; measGeo=M.geo;   // r55
@@ -1884,7 +1897,7 @@ function drawScope(){
   $('scStatusText').textContent=stt;
   $('scStatusLamp').className='statusLamp '+(scState==='stop'?'isStop':scWaiting?'isWaiting':sc&&sc.trig?'isTriggered':'isAuto');
   $('scRate').textContent=fmtHz(1e6/(sc&&sc.usBase?sc.usBase:usPt)).replace('Hz','Sa/s');
-  $('scPts').textContent=(sc&&sc.Nfull?sc.Nfull:n)+' pts'+(fps>0.3&&scState!=='stop'?' · '+fps.toFixed(1)+'fps':'')+' · '+APP_VER.split(' ')[1]+(dbg.wr.length&&(dbg.wr[dbg.wr.length-1]>=300||dbg.wqN>1)?' · '+(dbg.wr[dbg.wr.length-1]/1000).toFixed(1)+'s'+(dbg.wqN>1?' 待'+dbg.wqN:''):'');   // r51: 書き込みが 0.3 秒以上かかったとき、送信待ちがたまったときだけ出す
+  $('scPts').textContent=(sc&&sc.Nfull?sc.Nfull:n)+' pts'+(sc&&sc.pk?' · ピーク':'')+(fps>0.3&&scState!=='stop'?' · '+fps.toFixed(1)+'fps':'')+' · '+APP_VER.split(' ')[1]+(dbg.wr.length&&(dbg.wr[dbg.wr.length-1]>=300||dbg.wqN>1)?' · '+(dbg.wr[dbg.wr.length-1]/1000).toFixed(1)+'s'+(dbg.wqN>1?' 待'+dbg.wqN:''):'');   // r51: 書き込みが 0.3 秒以上かかったとき、送信待ちがたまったときだけ出す
 }
 // ---- 波形へのタッチ操作（モード切替なし） ----
 // 1 本指: 波形をつかんで移動（左右=トリガ位置、上下=波形の位置）。右端の T をつかむとトリガレベル。カーソル線の近くならカーソル。
@@ -2369,10 +2382,15 @@ document.querySelectorAll('#segRl button').forEach(b=>b.onclick=()=>{ if(!connec
 function needNew(){ if(fwNew) return true; msg('このトリガは本体のファーム 1.00 以上が必要です。'); return false; }
 async function trigSet(cmd,key,val){ if(!connected) return; cfg[key]=val; showCfg(); drawScope(); await send('!'+cmd+'='+val+'\n'); if(scState!=='stop'){ scWait=false; scRequest(); } }
 document.querySelectorAll('#segTt button').forEach(b=>b.onclick=()=>{ if(b.dataset.v!=='E'&&!needNew()) return; if(b.dataset.v==='I'&&!demo&&fwNum<1.32){ msg('「休み後」は本体のファーム 1.32 以上が必要です。'); return; } if(!'EW'.includes(b.dataset.v)&&cfg.te==='B') trigSet('TE','te','R'); trigSet('TT','tt',b.dataset.v); });
-document.querySelectorAll('#segPc button').forEach(b=>b.onclick=()=>{ if(needNew()) trigSet('PC','pc',b.dataset.v); });
+document.querySelectorAll('#segPc button').forEach(b=>b.onclick=async()=>{ if(!needNew()) return;
+  if(b.dataset.v==='R'&&!(cfg.pw2>cfg.pw)){ cfg.pw2=stepList(pwList(),cfg.pw,1); if(cfg.pw2<=cfg.pw) cfg.pw=stepList(pwList(),cfg.pw2,-1); await send('!PW='+cfg.pw+'\n'); await send('!PW2='+cfg.pw2+'\n'); }   // r58: 上限は下限より大きく
+  trigSet('PC','pc',b.dataset.v); });
 function stepList(L,cur,d){ let i=L.findIndex(x=>x>=cur); if(i<0) i=L.length-1; return L[Math.min(L.length-1,Math.max(0,i+d))]; }
-$('pwDn').onclick=()=>{ if(needNew()) trigSet('PW','pw',stepList(PWS,cfg.pw,-1)); };
-$('pwUp').onclick=()=>{ if(needNew()) trigSet('PW','pw',stepList(PWS,cfg.pw,1)); };
+$('pwDn').onclick=()=>{ if(needNew()) trigSet('PW','pw',stepList(pwList(),cfg.pw,-1)); };
+$('pwUp').onclick=()=>{ if(!needNew()) return; const v=stepList(pwList(),cfg.pw,1); if(cfg.pc==='R'&&!(v<cfg.pw2)){ msg('下限は上限より小さくしてください'); return; } trigSet('PW','pw',v); };
+$('pw2Dn').onclick=()=>{ const v=stepList(pwList(),cfg.pw2,-1); if(!(v>cfg.pw)){ msg('上限は下限より大きくしてください'); return; } trigSet('PW2','pw2',v); };   // r58
+$('pw2Up').onclick=()=>{ trigSet('PW2','pw2',stepList(pwList(),cfg.pw2,1)); };
+$('btnPk').onclick=()=>{ trigSet('PK','pk',cfg.pk?0:1); };
 $('thDn').onclick=()=>{ if(needNew()) trigSet('TH','th',stepList(THS,cfg.th,-1)); };
 $('thUp').onclick=()=>{ if(needNew()) trigSet('TH','th',stepList(THS,cfg.th,1)); };
 $('btnLvAuto').onclick=()=>{ send('!TL=A\n'); if(fwNew) send('!TL2=A\n'); };
