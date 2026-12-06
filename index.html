@@ -561,12 +561,8 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
   #scDec{padding:2px 8px;max-height:52px}
   #scDec .dl{margin-top:2px}
 }
-/* r54: ボタン列（右、縦画面では下）は、メニューのボタンを押したときだけ出す */
-body:not(.rail-open) #rail{display:none!important}
+/* r56: ボタン列は、ふだんは出したまま。全画面のときだけ隠し、波形の左下のメニューのボタンで出す（r54 は、ふだんも隠していた） */
 body.scope-focus.rail-open #rail{display:flex!important}
-#btnRail{flex:0 0 auto;width:38px;min-height:32px;padding:0;display:flex;align-items:center;justify-content:center;border-radius:9px}
-#btnRail i svg{width:19px;height:19px}
-#btnRail.on{background:var(--acc);border-color:var(--acc);color:#fff}
 .topName{cursor:pointer}
 /* r54: 波形の左下に、全画面・実行/停止・メニュー（全画面のときだけ）を並べる */
 #scFloat{position:absolute;left:8px;bottom:8px;z-index:6;display:flex;gap:6px}
@@ -575,8 +571,8 @@ body.scope-focus.rail-open #rail{display:flex!important}
 #scFloat button i svg{width:18px;height:18px}
 #scFloat #scRun2.run{border-color:#2f8f6b;color:#6fe3b0}
 #scFloat #scRun2.stop{border-color:#a04652;color:#ff8f95}
-#scFloat #scMenu{display:none}
-body.scope-focus #scFloat #scMenu{display:flex}
+#scFloat #scMenu,#scFloat #scRun2{display:none}
+body.scope-focus #scFloat #scMenu,body.scope-focus #scFloat #scRun2{display:flex}
 #scFloat #scMenu.on{background:rgba(99,91,223,.9);border-color:#8f88f0;color:#fff}
 @media (orientation:portrait){ #scope.fft #scFloat{left:auto;right:8px;top:8px;bottom:auto} }
 @media (max-height:520px){ #scFloat{left:6px;bottom:6px} #scFloat button{width:30px;height:30px} }
@@ -589,6 +585,15 @@ body.scope-focus #scope #scCur{position:absolute;left:8px;bottom:50px;z-index:7;
 #scMeas>div{cursor:pointer}
 #scMeas>div.sel{border-color:#8f7be8!important;box-shadow:0 0 0 2px rgba(143,123,232,.45)}
 #btnMeasSel.sel{border-color:#8f7be8;box-shadow:0 0 0 2px rgba(143,123,232,.35)}
+/* r56: RS-485 の一覧（前のフレームからの時間、返事までの時間、絞り込み、まとめ） */
+#frStat{flex:0 0 auto;font-size:11px;line-height:1.5;color:#6b7488;padding:0 2px 5px;border-bottom:1px solid #eef0f6;margin-bottom:2px;font-variant-numeric:tabular-nums;min-height:17px}
+#frStat b{color:#5d55d3;font-weight:600}#frStat b.ng{color:#d7435a}
+#frames .ft i{display:block;font-style:normal;font-size:10px;color:#a0a8ba}
+#frames .ft i.rp{color:#10866b;font-weight:700}
+#frames .fg{grid-column:3;font-family:-apple-system,"Hiragino Sans",sans-serif;font-size:11px;color:#10866b;font-weight:600}
+#frames .none{color:#8a93a8;padding:8px 2px}
+#rail button.sel{border-color:#8f7be8;box-shadow:0 0 0 2px rgba(143,123,232,.35)}
+#frChk{white-space:pre-line}
 </style>
 </head>
 <body>
@@ -599,7 +604,6 @@ body.scope-focus #scope #scCur{position:absolute;left:8px;bottom:50px;z-index:7;
   <span id="linkIc" title="接続状態"><i data-ic="link"></i></span>
   <span id="bat"><span id="batBody"><span id="batFill"></span></span><span id="batTxt">--</span></span>
   <button id="btnConn" class="pri">接続</button>
-  <button id="btnRail" aria-label="メニュー"><i data-ic="menu"></i></button>
 </div>
 <div id="main">
 <div id="stage">
@@ -679,7 +683,7 @@ body.scope-focus #scope #scCur{position:absolute;left:8px;bottom:50px;z-index:7;
       <strong id="rsTxVal">OFF</strong><small id="rsCnt">0</small>
     </button>
   </div>
-  <div class="card" style="flex:1;min-height:0;display:flex;flex-direction:column;padding:6px 8px"><div id="frames">受信待ち</div></div>
+  <div class="card" style="flex:1;min-height:0;display:flex;flex-direction:column;padding:6px 8px"><div id="frStat"></div><div id="frames">受信待ち</div></div>
 </section>
 
 <section id="env">
@@ -771,6 +775,13 @@ body.scope-focus #scope #scCur{position:absolute;left:8px;bottom:50px;z-index:7;
   <div class="lbl">解読</div>
   <div class="g"><div class="seg" id="segDec"><button data-v="off">なし</button><button data-v="modbus">Modbus RTU</button></div></div>
 </div>
+<div class="sheet" id="shFilt"><button class="x"><i data-ic="close"></i></button>
+  <div class="lbl">この内容を含むものだけ出す（HEX は「01 03」のように、文字はそのまま）</div>
+  <div class="g"><input id="flIn" type="text" inputmode="text" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="01 03"></div>
+  <div class="lbl">向き</div>
+  <div class="g"><div class="seg" id="segFlDir"><button data-v="">全部</button><button data-v="RX">受信</button><button data-v="TX">送信</button></div></div>
+  <div class="g g2"><button id="btnFlNg">エラーだけ</button><button id="btnFlClr">絞り込みをやめる</button></div>
+</div>
 <div class="sheet" id="shTx"><button class="x"><i data-ic="close"></i></button>
   <div class="lbl">送信</div>
   <div class="g"><div class="seg" id="segTxEn"><button data-v="0">切</button><button data-v="1">入</button></div></div>
@@ -780,6 +791,8 @@ body.scope-focus #scope #scCur{position:absolute;left:8px;bottom:50px;z-index:7;
   <div class="g"><div class="seg wrap" id="segTa"><button data-v="none">なし</button><button data-v="crc">CRC16</button><button data-v="xor">XOR</button><button data-v="sum">SUM</button><button data-v="cr">CR</button><button data-v="crlf">CRLF</button></div></div>
   <div class="g"><div id="txPrev"></div></div>
   <div class="g"><input id="txName" type="text" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="名前" maxlength="40"></div>
+  <div class="lbl">くり返し送る（「送信」で始まり、もう一度押すと止まる。10 分または 3000 回で自動で止まる）</div>
+  <div class="g"><div class="seg wrap" id="segTxRep"><button data-v="0">しない</button><button data-v="200">0.2秒</button><button data-v="500">0.5秒</button><button data-v="1000">1秒</button><button data-v="2000">2秒</button><button data-v="5000">5秒</button></div></div>
   <div class="g g3"><button id="btnTxSave">登録</button><button id="btnTxDel">削除</button><button id="btnTxSend" class="pri">送信</button></div>
   <div class="lbl" id="txCount"></div>
   <div class="g" id="txPresets"></div>
@@ -793,6 +806,7 @@ body.scope-focus #scope #scCur{position:absolute;left:8px;bottom:50px;z-index:7;
 <div class="sheet" id="shFr"><button class="x"><i data-ic="close"></i></button>
   <div class="lbl" id="frInfo"></div>
   <div class="g"><div id="frHex"></div></div>
+  <div class="lbl" id="frChk"></div>
   <div class="g"><input id="frName" type="text" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="名前" maxlength="40"></div>
   <div class="g g3"><button id="btnFrCopy"><i data-ic="copy"></i>コピー</button><button id="btnFrLoad"><i data-ic="send"></i>送信欄へ</button><button id="btnFrSave" class="pri">登録</button></div>
 </div>
@@ -813,7 +827,7 @@ body.scope-focus #scope #scCur{position:absolute;left:8px;bottom:50px;z-index:7;
   <div class="rg sel" data-for="scope"><button id="btnRun" class="run"></button><button id="btnSingle"><i data-ic="single"></i>単発</button><button id="btnAuto"><i data-ic="auto"></i>自動</button><button data-sheet="shAxis"><i data-ic="axis"></i>時間/電圧</button><button data-sheet="shTrig"><i data-ic="trig"></i>トリガ</button><button id="btnCur"><i data-ic="curX"></i>カーソル</button><button id="btnMeasSel" data-sheet="shMeas"><i data-ic="meas"></i>測定</button><button data-sheet="shMath"><i data-ic="math"></i>演算/FFT</button><button data-sheet="shMore"><i data-ic="more"></i>その他</button></div>
   <div class="rg" data-for="cont"><button id="btnBeep" class="on"><i data-ic="sound"></i>音 ON</button><button id="btnZero"><i data-ic="zero"></i>ゼロ調整</button><button id="btnZeroClr"><i data-ic="zeroOff"></i>ゼロ解除</button><button data-sheet="shCont"><i data-ic="warn"></i>注意</button></div>
   <div class="rg" data-for="brk"><button id="btnBkBeep" class="on"><i data-ic="sound"></i>音 ON</button><button id="btnBkTh"><i data-ic="trig"></i>判定 1kΩ</button><button id="btnBkClr"><i data-ic="trash"></i>回数を消す</button><button id="btnBkCsv"><i data-ic="save"></i>CSV</button><button data-sheet="shBrk"><i data-ic="warn"></i>使い方</button></div>
-  <div class="rg" data-for="rs485"><button data-sheet="shTx"><i data-ic="send"></i>送信</button><button id="btnFrPause"><i data-ic="hold"></i>一時停止</button><button id="btnFrClr"><i data-ic="trash"></i>クリア</button><button id="btnFrCsv"><i data-ic="save"></i>CSV</button><button data-sheet="shBus"><i data-ic="rs485"></i>速度</button><button data-sheet="shView"><i data-ic="axis"></i>表示</button></div>
+  <div class="rg" data-for="rs485"><button data-sheet="shTx"><i data-ic="send"></i>送信</button><button id="btnFrPause"><i data-ic="hold"></i>一時停止</button><button id="btnFrClr"><i data-ic="trash"></i>クリア</button><button id="btnFilt" data-sheet="shFilt"><i data-ic="filt"></i>絞り込み</button><button id="btnFrSum"><i data-ic="sum"></i>まとめ</button><button id="btnFrCsv"><i data-ic="save"></i>CSV</button><button data-sheet="shBus"><i data-ic="rs485"></i>速度</button><button data-sheet="shView"><i data-ic="axis"></i>表示</button></div>
   <div class="rg" data-for="env"><button id="btnLogRun"><i data-ic="rec"></i>記録開始</button><button id="btnLogInt"><i data-ic="clock"></i>間隔 10秒</button><button id="btnLogWin"><i data-ic="axis"></i>表示 全部</button><button id="btnLogCsv"><i data-ic="save"></i>CSV</button><button id="btnLogClr"><i data-ic="trash"></i>消去</button></div>
   <div class="rg" data-for="info"></div>
 </div>
@@ -854,7 +868,7 @@ let measSel='',measGeo=null;
 const PWS=[20,50,100,200,500,1000,2000,5000,10000,20000,50000,100000,200000], THS=[0,1,2,5,10,20,50,100,200,500,1000];
 const TT_NAME={E:'エッジ',P:'パルス幅',T:'タイムアウト',R:'ラント',W:'ウィンドウ',S:'スロープ',X:'RS-485',I:'休み後'};
 // アイコン（すべて自作の線画。絵文字や記号文字は使わない）
-const IC_P={meas:'M3 18h18M5 18v-4M9 18v-8M13 18v-4M17 18v-8M21 18v-4',brk:'M2 12h7M15 12h7M11 7l-2 5M15 12l-2 5',menu:'M4 6h16M4 12h16M4 18h16',single:'M3 12h11M10 7l5 5-5 5M19 5v14',auto:'M5 19L12 5l7 14M8 14h8',axis:'M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3',trig:'M3 18h7V6h11M7 13l3-3 3 3',curX:'M8 3v18M16 3v18',curY:'M3 8h18M3 16h18',curXY:'M8 3v18M16 3v18M3 8h18M3 16h18',math:'M2 14c1.5-7 3-7 4.5 0s3 7 4.5 0M15 8h6M18 5v6M15 17h6',hold:'M8 5v14M16 5v14',reset:'M4 12a8 8 0 1 0 2.6-5.9M4 4v5h5',warn:'M12 3l10 18H2zM12 10v5M12 18v.4',volt:'M4 17a8 8 0 0 1 16 0M12 17l4-7M3 20h18',plot:'M3 20h18M3 20V4M6 15l4-5 4 3 5-7',scope:'M4 4h16a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zM6 12c1.5-5 3-5 4.5 0s3 5 4.5 0 2-3 3-3',cont:'M2 12h5l1.5-4 3 8 3-8 1.5 4h6',rs485:'M4 9h15l-3-3M20 15H5l3 3',info:'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 11v6M12 7.4v.4',close:'M6 6l12 12M18 6L6 18',minus:'M5 12h14',plus:'M5 12h14M12 5v14',edgeR:'M3 18h7V6h11M7 13l3-3 3 3',edgeF:'M3 6h7v12h11M7 11l3 3 3-3',edgeB:'M2 18h5V6h10v12h5',sound:'M4 10v4h4l5 4V6l-5 4zM17 9a4 4 0 0 1 0 6',zero:'M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM12 9v6M9 12h6',zeroOff:'M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM6.5 6.5l11 11',save:'M12 4v10M8 10l4 4 4-4M5 19h14',trash:'M5 7h14M9 7V4h6v3M7 7l1 13h8l1-13',link:'M7 7l10 10-5 5V2l5 5L7 17',temp:'M10 14V5a2 2 0 0 1 4 0v9a4 4 0 1 1-4 0zM12 17v-6',clock:'M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM12 8v4l3 2',chev:'M9 5l7 7-7 7',send:'M4 12l16-8-6 16-2.5-6.5z',copy:'M9 9h10v11H9zM5 15V4h10',expand:'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5',shrink:'M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5',brand:'M3 12h4l2-6 4 12 3-9 1.5 3H21'};
+const IC_P={filt:'M4 5h16l-6 7v6l-4 2v-8z',sum:'M4 6h9M4 12h9M4 18h9M17 6h3M17 12h3M17 18h3',meas:'M3 18h18M5 18v-4M9 18v-8M13 18v-4M17 18v-8M21 18v-4',brk:'M2 12h7M15 12h7M11 7l-2 5M15 12l-2 5',menu:'M4 6h16M4 12h16M4 18h16',single:'M3 12h11M10 7l5 5-5 5M19 5v14',auto:'M5 19L12 5l7 14M8 14h8',axis:'M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3',trig:'M3 18h7V6h11M7 13l3-3 3 3',curX:'M8 3v18M16 3v18',curY:'M3 8h18M3 16h18',curXY:'M8 3v18M16 3v18M3 8h18M3 16h18',math:'M2 14c1.5-7 3-7 4.5 0s3 7 4.5 0M15 8h6M18 5v6M15 17h6',hold:'M8 5v14M16 5v14',reset:'M4 12a8 8 0 1 0 2.6-5.9M4 4v5h5',warn:'M12 3l10 18H2zM12 10v5M12 18v.4',volt:'M4 17a8 8 0 0 1 16 0M12 17l4-7M3 20h18',plot:'M3 20h18M3 20V4M6 15l4-5 4 3 5-7',scope:'M4 4h16a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zM6 12c1.5-5 3-5 4.5 0s3 5 4.5 0 2-3 3-3',cont:'M2 12h5l1.5-4 3 8 3-8 1.5 4h6',rs485:'M4 9h15l-3-3M20 15H5l3 3',info:'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 11v6M12 7.4v.4',close:'M6 6l12 12M18 6L6 18',minus:'M5 12h14',plus:'M5 12h14M12 5v14',edgeR:'M3 18h7V6h11M7 13l3-3 3 3',edgeF:'M3 6h7v12h11M7 11l3 3 3-3',edgeB:'M2 18h5V6h10v12h5',sound:'M4 10v4h4l5 4V6l-5 4zM17 9a4 4 0 0 1 0 6',zero:'M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM12 9v6M9 12h6',zeroOff:'M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM6.5 6.5l11 11',save:'M12 4v10M8 10l4 4 4-4M5 19h14',trash:'M5 7h14M9 7V4h6v3M7 7l1 13h8l1-13',link:'M7 7l10 10-5 5V2l5 5L7 17',temp:'M10 14V5a2 2 0 0 1 4 0v9a4 4 0 1 1-4 0zM12 17v-6',clock:'M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM12 8v4l3 2',chev:'M9 5l7 7-7 7',send:'M4 12l16-8-6 16-2.5-6.5z',copy:'M9 9h10v11H9zM5 15V4h10',expand:'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5',shrink:'M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5',brand:'M3 12h4l2-6 4 12 3-9 1.5 3H21'};
 const IC_F={rec:'M12 6a6 6 0 1 0 0 12 6 6 0 0 0 0-12z',stop:'M6 6h12v12H6z',play:'M8 5l11 7-11 7z',left:'M15 5l-8 7 8 7z',right:'M9 5l8 7-8 7z',more:'M5 10.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zM12 10.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zM19 10.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3z'};
 function svg(n){ return IC_F[n]?'<svg viewBox="0 0 24 24"><path d="'+IC_F[n]+'" fill="currentColor"/></svg>':'<svg viewBox="0 0 24 24"><path d="'+(IC_P[n]||'')+'" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>'; }
 function ic(n){ return '<i class="ic">'+svg(n)+'</i>'; }
@@ -867,6 +881,15 @@ let beep=true,actx=null,osc=null,gain=null,contLast=0;
 let bkBeep=true,bkLog=[],bkEn=0,bkN=-1,bkBeepUntil=0,bkTh=1000,bkLast=null;   // r53: 断線検知
 const RNG=['±48V','±10V','±4.5V','±3V'],RES=['25mV','5mV','2.3mV','1.7mV'];
 let frames=[],frPause=false,baud=0;
+// r56: RS-485 の一覧まわり
+//   frStat: 受信・送信の数、返事までの時間（自分が送った直後の受信）、返事がなかった回数、エラーの数
+//   frFilt: 絞り込み（q=含む内容、hex=q を HEX として読めたときの書き方、dir=向き、ng=エラーだけ）
+//   frSum: 同じ内容をまとめて出す。frGroups: 向き + 内容ごとの {f: いちばん新しい 1 件, n: 回数, t0・t1: 最初と最後の時刻}
+//   frShown: いま画面に出している行（押された行を探すのに使う）
+let frLastT=null,frLastDir='',frStat=null,frFilt={q:'',hex:null,dir:'',ng:false},frSum=false,frGroups=new Map(),frGroupOver=0,frShown=[],frDrawT=0,frDirty=false;
+let txRep=0,txRepT=null,txRepN=0,txRepAt=0;
+function frStatNew(){ return {rx:0,tx:0,rep:0,repSum:0,repMin:Infinity,repMax:0,noRep:0,ng:0}; }
+frStat=frStatNew();
 // 本体の通信設定はファームウェアを正とし、画面側の好みだけを保存する。
 const UI_PREF_KEY='xiao-meter-scope-ui-v1';
 function saveUiPrefs(){
@@ -919,7 +942,7 @@ function setConn(){
   $('btnConn').className=connected?'':'pri'; $('btnDemo').style.display=connected&&!demo?'none':''; $('btnDemo').classList.toggle('on',!!demo); $('btnDemo').textContent=demo?'デモ終了':'デモ'; $('demoChip').style.display=demo?'':'none'; if(!connected) $('sub').innerHTML='<span class="chip dim">未接続</span>';
 }
 // アプリの版。情報の画面に出す（GitHub に上げた版が新しいかどうかを見分けるため）
-const APP_VER='2026-12-06 r55';
+const APP_VER='2026-12-06 r57';
 let fwNum=0, sentLog=[], lastErr='', nSb=0, keyInit=false;
 // 本体のボタン操作など 1 文字の命令。ファーム 1.14 以上は !KEY= の行で送る（1 文字のままだと、行の一部が欠けたときに誤動作するため）
 function sendKey(k){ return send(fwNum>=1.14?'!KEY='+k+'\n':k); }
@@ -1000,7 +1023,7 @@ const DEMO_SIG=[
   // r38: RS-485 を J2 で見たときの形（送っていないときは 0V、mark＝−3.2V、space＝＋3.2V）
   {n:'RS-485 19200bps Hello',lo:-3.2,hi:3.2,f:t=>{ const T=1/19200, msg=[0x48,0x65,0x6C,0x6C,0x6F], b=((t%0.005)-0.0005)/T; if(b<-1||b>=msg.length*10+1) return 0; if(b<0) return -3.2; const k=Math.floor(b), ch=Math.floor(k/10), j=k%10; if(ch>=msg.length) return -3.2; const bit=j===0?0:j===9?1:(msg[ch]>>(j-1))&1; return bit?-3.2:3.2; }}
 ];
-const DEMO_US=US_NEW;
+const DEMO_US=[8,10,20,50,100,200,500,1000,2000,2,5,1.2];   // r57: 本体の番号の並び
 function demoRange(v){ v=Math.abs(v); return v<3.2?3:v<4.3?2:v<9.6?1:0; }
 function demoNoise(r){ return (Math.random()-0.5)*[0.03,0.006,0.003,0.002][r]; }
 function demoCfg(){ handle({cfg:1,tm:demo.tm,te:demo.te,tla:demo.tla,tl:demo.tl,tb:demo.tb,tp:demo.tp,stm:demo.st,mode:demo.mode,tt:demo.tt,pc:demo.pc,pw:demo.pw,tl2a:demo.tl2a,tl2:demo.tl2,th:demo.th,rl:demo.rl}); }
@@ -1109,7 +1132,7 @@ function demoCmd(c){
     else if(l.startsWith('PC=')) demo.pc=l[3];
     else if(l.startsWith('PW=')) demo.pw=parseInt(l.slice(3));
     else if(l.startsWith('TH=')) demo.th=parseInt(l.slice(3));
-    else if(l.startsWith('TB=')) demo.tb=+l[3];
+    else if(l.startsWith('TB=')){ const t=parseInt(l.slice(3)); if(t>=0&&t<DEMO_US.length) demo.tb=t; }
     else if(l.startsWith('TP=')) demo.tp=Math.min(123,Math.max(4,parseInt(l.slice(3))));
     else if(l.startsWith('ST=')) demo.st=+l[3];
     else if(l.startsWith('TXEN=')){ demo.txen=l[5]==='1'&&demo.mode==='R'?1:0; return; }
@@ -1130,7 +1153,7 @@ function demoCmd(c){
 }
 
 // ---------- 受信処理 ----------
-function fmtV(v,r){ return (v>=0?'+':'')+v.toFixed(r===0||Math.abs(v)>=10?2:3); }
+function fmtV(v,r){ if(typeof v!=='number'||!isFinite(v)) return '--'; return (v>=0?'+':'')+v.toFixed(r===0||Math.abs(v)>=10?2:3); }   // r57: 値がないときは '--'
 function handle(o){
   if(o.sb){
     // 通信で欠けた波形は使わない。"e":"b"（ファーム 1.13 以上）は 1 点 2 文字で n 点。それより前は 16 進 3 桁 × 128 点
@@ -1225,8 +1248,8 @@ function handle(o){
     o.b=hexToBytes(o.fr)||[]; o.dir='RX';
     { const now=Date.now(), fr=o.fr.toUpperCase(); txQ=txQ.filter(q=>now-q.at<3000);
       for(let i=0;i<txQ.length&&o.dir==='RX';i++){ let cat=''; for(let j=i;j<txQ.length;j++){ cat+=txQ[j].hex; if(cat.slice(0,fr.length)===fr&&(fr.length===cat.length||o.n*2>o.fr.length)){ o.dir='TX'; txQ.splice(0,j+1); break; } if(cat.length>=fr.length) break; } } }
-    nFr++;
-    if(!frPause){ frames.unshift(o); if(frames.length>300) frames.length=300; if(tab==='rs485') drawFrames(); }
+    nFr++; frNote(o);
+    if(!frPause){ frames.unshift(o); if(frames.length>2000) frames.length=2000; frGroup(o); if(tab==='rs485') frDraw(); }   // r56: 2000 件まで覚える（画面に出すのは 300 件まで）
     rsShow();
   }else if(o.pp!==undefined){
     if(plTmp){ const nb=hexToBytes(o.n||'')||[], db=hexToBytes(o.d||'')||[], f=o.f==='a'?'ascii':'hex';
@@ -1390,21 +1413,32 @@ function mathTrace(v,us,avg){
   if(mathMode==='int'){ let a=0; return {v:v.map(x=>(a+=x*dt)),nm:'積分',u:'Vs',own:true}; }
   return null;
 }
-// FFT（128 点、スマホ側で計算）。縦軸は dBV（実効値）、横軸は 0〜サンプリング周波数の半分
+// FFT（スマホ側で計算）。縦軸は dBV（実効値）、横軸は 0〜サンプリング周波数の半分
+// r57: 点数が 2 のべき乗でないとき（長い記録の一部を見ているとき。611 点など）は、後ろに 0 を足して 2 のべき乗にしてから計算する。
+//      r56 までは、奇数の点数で配列の長さが小数になり RangeError、偶数でも 2 のべき乗でないと山の位置が違っていた
 let fftCache={key:''}, fftV={f0:0,f1:1,span:80,top:0,auto:true}, fftGeo=null;
 function drawFft(v,us){
-  const [c,W,H]=prep($('cvFft')); const n=v.length, fs=1e6/us, K=n/2;
-  const key=(sc?sc.id:0)+'|'+n+'|'+fftHann;
+  const [c,W,H]=prep($('cvFft')); const n0=v.length, fs=1e6/us;
+  if(!(n0>=8)||!(us>0)){ fftGeo=null; c.fillStyle='#8a97b4'; c.font='12px -apple-system,sans-serif'; c.textAlign='center'; c.textBaseline='middle'; c.fillText('点が少なくて FFT を計算できません',W/2,H/2); return; }
+  let n=8; while(n<n0) n<<=1;
+  const K=n/2;
+  const key=(sc?sc.id:0)+'|'+(sc&&sc.vs!==undefined?sc.vs:'')+'|'+n0+'|'+fftHann+'|'+us+'|'+v[0]+'|'+v[n0>>1]+'|'+v[n0-1];
   if(fftCache.key!==key){
-    let m=0; v.forEach(x=>m+=x); m/=n;
+    let m=0; v.forEach(x=>m+=x); m/=n0;
     const re=new Float64Array(n), im=new Float64Array(n); let wsum=0;
-    for(let i=0;i<n;i++){ const w=fftHann?0.5-0.5*Math.cos(2*Math.PI*i/n):1; wsum+=w; re[i]=(v[i]-m)*w; }
-    // 2 のべき乗の点数用の FFT（128〜1024 点）
+    for(let i=0;i<n0;i++){ const w=fftHann?0.5-0.5*Math.cos(2*Math.PI*i/n0):1; wsum+=w; re[i]=(v[i]-m)*w; }
+    const xw=re.slice(0,n0);
+    // 2 のべき乗の点数用の FFT（n0 点より後ろは 0）
     for(let i=1,j=0;i<n;i++){ let bit=n>>1; for(;j&bit;bit>>=1) j^=bit; j^=bit; if(i<j){ const t=re[i]; re[i]=re[j]; re[j]=t; } }
     for(let len=2;len<=n;len<<=1){ const ang=-2*Math.PI/len, wr=Math.cos(ang), wi=Math.sin(ang);
       for(let i=0;i<n;i+=len){ let cr=1,ci=0; for(let k=0;k<len/2;k++){ const a=i+k,b=a+len/2, xr=re[b]*cr-im[b]*ci, xi=re[b]*ci+im[b]*cr; re[b]=re[a]-xr; im[b]=im[a]-xi; re[a]+=xr; im[a]+=xi; const t=cr*wr-ci*wi; ci=cr*wi+ci*wr; cr=t; } } }
     const mg=new Array(K+1); for(let k=0;k<=K;k++) mg[k]=2*Math.hypot(re[k],im[k])/wsum;
-    fftCache={key:key,mag:mg};
+    let pk0=1; for(let k=2;k<K;k++) if(mg[k]>mg[pk0]) pk0=k;
+    const amp=kk=>{ const w=2*Math.PI*kk/n; let sr=0,si=0; for(let i=0;i<n0;i++){ sr+=xw[i]*Math.cos(w*i); si+=xw[i]*Math.sin(w*i); } return 2*Math.hypot(sr,si)/wsum; };
+    let lo=Math.max(0.5,pk0-0.5), hi=Math.min(K,pk0+0.5); const G=0.6180339887; let x1=hi-G*(hi-lo), x2=lo+G*(hi-lo), a1=amp(x1), a2=amp(x2);
+    for(let it=0;it<22;it++){ if(a1<a2){ lo=x1; x1=x2; a1=a2; x2=lo+G*(hi-lo); a2=amp(x2); } else { hi=x2; x2=x1; a2=a1; x1=hi-G*(hi-lo); a1=amp(x1); } }
+    const pkf=(lo+hi)/2, pka=Math.max(amp(pkf),mg[pk0]);
+    fftCache={key:key,mag:mg,pkf:pkf,pka:pka};
   }
   const mag=fftCache.mag;
   const db=mag.map(a=>20*Math.log10(Math.max(a/Math.SQRT2,1e-7)));
@@ -1412,9 +1446,9 @@ function drawFft(v,us){
   // 表示範囲。横は f0〜f1（0〜1 ＝ 0〜サンプリング周波数の半分）、縦は上端 top から span[dB] 下まで。
   // 指で動かしていなければ、縦は最大の成分に合わせて自動で決める
   const nyq=fs/2, f0=fftV.f0, f1=fftV.f1, span=fftV.span;
-  if(fftV.auto) fftV.top=Math.ceil((db[pk]+3)/10)*10;
+  if(fftV.auto) fftV.top=Math.ceil((20*Math.log10(Math.max(fftCache.pka/Math.SQRT2,1e-7))+3)/10)*10;
   const top=fftV.top, L=34, B=14, PW=W-L-4, PH=H-B;
-  fftGeo={L:L,PW:PW,PH:PH};
+  fftGeo={L:L,PW:PW,PH:PH,K:K,n:n,n0:n0};
   const X=f=>L+PW*(f/nyq-f0)/(f1-f0), Y=d=>PH*(top-d)/span;
   c.font='10px -apple-system,sans-serif'; c.lineWidth=1;
   for(let j=0;j<=8;j++){ const y=Math.round(PH*j/8)+0.5; c.strokeStyle='#1c2740'; c.beginPath(); c.moveTo(L,y); c.lineTo(W-4,y); c.stroke(); if(j%2===0){ c.fillStyle='#8a97b4'; c.textAlign='right'; c.textBaseline='middle'; const dv=top-span*j/8; c.fillText(dv.toFixed(span<40?1:0),L-4,Math.min(PH-5,Math.max(6,y))); } }
@@ -1423,13 +1457,14 @@ function drawFft(v,us){
   c.strokeStyle='#c58bff'; c.lineWidth=1.5; c.beginPath(); for(let k=1;k<=K;k++){ const x=X(k*fs/n), y=Y(db[k]); k===1?c.moveTo(x,y):c.lineTo(x,y); } c.stroke();
   if(PW/((f1-f0)*K)>7){ c.fillStyle='#c58bff'; for(let k=1;k<=K;k++){ const x=X(k*fs/n); if(x>=L&&x<=W) { c.beginPath(); c.arc(x,Y(db[k]),2,0,6.3); c.fill(); } } }   // 拡大したら 1 本ごとの点も打つ
   // 最大の成分（となりの値から山の頂点を推定）
-  let pf=pk*fs/n; if(pk>1&&pk<K){ const a=db[pk-1],b=db[pk],d=db[pk+1], den=a-2*b+d; if(den!==0) pf=(pk+0.5*(a-d)/den)*fs/n; }
-  c.fillStyle='#ffd24a'; c.beginPath(); c.arc(X(pf),Y(db[pk]),3,0,6.3); c.fill();
+  const pf=fftCache.pkf*fs/n, pdb=20*Math.log10(Math.max(fftCache.pka/Math.SQRT2,1e-7));
+  fftGeo.pf=pf; fftGeo.pdb=pdb;
+  c.fillStyle='#ffd24a'; c.beginPath(); c.arc(X(pf),Y(pdb),3,0,6.3); c.fill();
   if(fftMark!==null){ const k=Math.min(K,Math.max(1,Math.round(fftMark*K))), x=X(k*fs/n); c.strokeStyle='#4cc2ff'; c.lineWidth=1; c.beginPath(); c.moveTo(x,30); c.lineTo(x,PH); c.stroke(); c.fillStyle='#4cc2ff'; c.font='11px -apple-system,sans-serif'; c.textBaseline='top'; c.textAlign=x>L+PW/2?'right':'left'; c.fillText(fmtHz(k*fs/n)+'  '+db[k].toFixed(1)+'dBV',x+(x>L+PW/2?-5:5),32); }
   c.restore();
   c.textAlign='left'; c.textBaseline='top'; c.fillStyle='#c58bff'; c.font='bold 11px -apple-system,sans-serif'; c.fillText('FFT  dBV',L+4,3);
-  c.fillStyle='#ffd24a'; c.font='11px -apple-system,sans-serif'; c.fillText('最大 '+fmtHz(pf)+'  '+db[pk].toFixed(1)+'dBV',L+62,3);
-  c.fillStyle='#8a97b4'; c.textAlign='right'; c.fillText((span/8).toFixed(span<40?1:0)+'dB/目盛　1 本あたり '+fmtHz(fs/n),W-6,17);
+  c.fillStyle='#ffd24a'; c.font='11px -apple-system,sans-serif'; c.fillText('最大 '+fmtHz(pf)+'  '+pdb.toFixed(1)+'dBV',L+62,3);
+  c.fillStyle='#8a97b4'; c.textAlign='right'; c.fillText((span/8).toFixed(span<40?1:0)+'dB/目盛　1 本あたり '+fmtHz(fs/n)+(n!==n0?'（'+n0+' 点）':''),W-6,17);
 }
 // ---------- r38: UART 解読 ----------
 const DEC_KEY='xm_dec';
@@ -1837,7 +1872,7 @@ function drawScope(){
   // r29: 全項目を横に並べ、左右にスクロールして見る。枠は作り直さず文字だけ入れ替える（スクロール位置を保つため）
   { const box=$('scMeas'); if(box.children.length!==allMeas.length) box.innerHTML=allMeas.map(m=>'<div><span>'+m[0]+'</span><b></b></div>').join('');
     allMeas.forEach((m,i)=>{ const b=box.children[i].lastChild; if(b.textContent!==m[1]) b.textContent=m[1]; box.children[i].classList.toggle('sel',m[0]===measSel); }); }
-  if(fftOn&&sc&&$('fftWrap').getBoundingClientRect().width>0) drawFft(v,usPt);
+  if(fftOn&&sc&&$('fftWrap').getBoundingClientRect().width>0){ try{ drawFft(v,usPt); }catch(e){ nErr++; lastErr='FFT: '+String(e&&e.message||e).slice(0,70); } }   // r57
   $('tbVal').textContent=fmtT(D.st/NX);
   $('vdVal').textContent=(vAuto?'自動 ':'')+fmtD(D.vDiv);
   $('scTimeQuick').textContent=fmtT(D.st/NX);
@@ -1978,17 +2013,76 @@ function decModbus(b){
   return {t:t,ng:false};
 }
 function frDecode(f){ return rsDec==='modbus'&&f.n*2<=f.fr.length?decModbus(f.b):null; }
+// r56: 1 バイトを送るのにかかる時間（ms）。スタート 1 + データ 8 +（パリティ 1）+ ストップ 1
+function frByteMs(){ return baud>0?(rsPar==='N'?10:11)*1000/baud:0; }
+function frMs(ms){ return ms<1000?ms.toFixed(ms<10&&ms%1?1:0)+'ms':(ms/1000).toFixed(ms<10000?2:1)+'s'; }
+// 届いたフレームに、前のフレームからの時間などを付ける。本体の時刻は「フレームが終わった時」で、1ms きざみ。
+//   dt  = 前のフレームの終わりから、このフレームの終わりまで
+//   gap = dt から、このフレーム自身の長さ（バイト数 × 1 バイトの時間）を引いたもの = 間の無通信の時間の見積もり
+//   rep = 自分が送った直後に届いた受信（返事）。gap が、送り終わってから返事が始まるまでの時間
+function frNote(o){
+  o.dt=(frLastT!==null&&o.t>=frLastT)?o.t-frLastT:null;
+  o.gap=o.dt===null?null:Math.max(0,o.dt-o.n*frByteMs());
+  o.rep=o.dir==='RX'&&frLastDir==='TX'&&o.gap!==null;
+  const st=frStat; if(o.dir==='TX'){ st.tx++; if(frLastDir==='TX') st.noRep++; } else st.rx++;
+  if(o.rep){ st.rep++; st.repSum+=o.gap; st.repMin=Math.min(st.repMin,o.gap); st.repMax=Math.max(st.repMax,o.gap); }
+  const d=frDecode(o); if(d&&d.ng) st.ng++;
+  frLastT=o.t; frLastDir=o.dir;
+}
+function frGroup(o){
+  const k=o.dir+o.fr.toUpperCase(), g=frGroups.get(k);
+  if(g){ g.f=o; g.n++; g.t1=o.t; } else if(frGroups.size<300) frGroups.set(k,{f:o,n:1,t0:o.t,t1:o.t}); else frGroupOver++;
+}
+function frReset(){ frames=[]; nFr=0; frGroups=new Map(); frGroupOver=0; frStat=frStatNew(); frLastT=null; frLastDir=''; drawFrames(); rsShow(); }
+function frMatch(f){
+  const F=frFilt; if(F.dir&&f.dir!==F.dir) return false;
+  if(F.ng){ const d=frDecode(f); if(!(d&&d.ng)) return false; }
+  if(F.q){ if(F.hex!==null){ if(!bytesHex(f.b).includes(F.hex)) return false; } else if(!bytesAscii(f.b).toLowerCase().includes(F.q.toLowerCase())) return false; }
+  return true;
+}
+function frRowHtml(f,i,grp){
+  const d=frDecode(f), cut=f.n*2>f.fr.length;
+  const dt=grp||f.dt===null||f.dt===undefined?'':(f.rep?'<i class="rp">返 '+frMs(f.gap)+'</i>':'<i>+'+frMs(f.dt)+'</i>');
+  return '<div class="fr '+(f.dir==='TX'?'tx':'rx')+'" data-i="'+i+'"><span class="ft">'+(f.t/1000).toFixed(3)+dt+'</span><span class="fd">'+f.dir+'</span><span class="fx">'+(rsView==='ascii'?esc(bytesAscii(f.b)):bytesHex(f.b))+(cut?' ...':'')+'</span>'
+    +(grp?'<span class="fg">'+grp+'</span>':'')+(d?'<span class="fm'+(d.ng?' ng':'')+'">'+esc(d.t)+'</span>':'')+'</div>';
+}
+// 届くたびに全部を描き直すと、通信が多いときに画面が重くなる。0.12 秒に 1 回までにする
+function frDraw(){ if(Date.now()-frDrawT>120) drawFrames(); else if(!frDirty){ frDirty=true; setTimeout(()=>{ if(frDirty) drawFrames(); },130); } }
 function drawFrames(){
-  if(!frames.length){ $('frames').textContent='受信待ち'; return; }
-  let fi=0; $('frames').innerHTML=frames.map(f=>{ const d=frDecode(f), cut=f.n*2>f.fr.length;
-    return '<div class="fr '+(f.dir==='TX'?'tx':'rx')+'" data-i="'+(fi++)+'"><span class="ft">'+(f.t/1000).toFixed(3)+'</span><span class="fd">'+f.dir+'</span><span class="fx">'+(rsView==='ascii'?esc(bytesAscii(f.b)):bytesHex(f.b))+(cut?' ...':'')+'</span>'+(d?'<span class="fm'+(d.ng?' ng':'')+'">'+esc(d.t)+'</span>':'')+'</div>'; }).join('');
+  frDirty=false; frDrawT=Date.now(); frShown=[];
+  const filt=!!(frFilt.q||frFilt.dir||frFilt.ng), st=frStat; let html='', all=0, hit=0;
+  if(frSum){
+    for(const g of frGroups.values()){ all++; if(!frMatch(g.f)) continue; hit++; if(frShown.length>=300) continue;
+      html+=frRowHtml(g.f,frShown.length,g.n+' 回'+(g.n>1?'　'+frMs((g.t1-g.t0)/(g.n-1))+' ごと':'')); frShown.push(g.f); }
+  } else {
+    for(const f of frames){ all++; if(!frMatch(f)) continue; hit++; if(frShown.length<300){ html+=frRowHtml(f,frShown.length,''); frShown.push(f); } }
+  }
+  if(!all&&!filt) $('frames').textContent='受信待ち';
+  else $('frames').innerHTML=html||'<div class="none">条件に合うものがありません</div>';
+  let t='受信 <b>'+st.rx+'</b>　送信 <b>'+st.tx+'</b>';
+  if(st.rep) t+='　返事 平均 <b>'+frMs(st.repSum/st.rep)+'</b>（'+frMs(st.repMin)+'〜'+frMs(st.repMax)+'）';
+  if(st.noRep) t+='　返事なし <b class="ng">'+st.noRep+'</b>';
+  if(st.ng) t+='　エラー <b class="ng">'+st.ng+'</b>';
+  if(frSum) t+='<br>まとめ <b>'+all+'</b> 種類'+(frGroupOver?'（ほかに、覚えきれなかったもの '+frGroupOver+' 件）':'')+(filt?'　うち条件に合うもの <b>'+hit+'</b>':'');
+  else if(filt) t+='<br>絞り込み <b>'+hit+'</b> / '+all+' 件';
+  if(hit>300) t+='　先頭の 300 件を表示';
+  $('frStat').innerHTML=t;
+  $('btnFilt').classList.toggle('sel',filt); $('btnFrSum').classList.toggle('on',frSum);
+}
+// 末尾の検査（チェックサム）が、よくある方式のどれと合うか。仕様の分からない通信を調べるときの手がかり
+function frChkFind(b){
+  const n=b.length, r=[];
+  if(n>=3){ const c=crc16(b.slice(0,-2)); if((c&255)===b[n-2]&&(c>>8)===b[n-1]) r.push('CRC16（Modbus、下位が先）'); if((c>>8)===b[n-2]&&(c&255)===b[n-1]) r.push('CRC16（Modbus、上位が先）'); }
+  if(n>=2){ const body=b.slice(0,-1), x=body.reduce((a,v)=>a^v,0), sm=body.reduce((a,v)=>a+v,0)&255;
+    if(x===b[n-1]) r.push('XOR'); if(sm===b[n-1]) r.push('SUM'); if(((256-sm)&255)===b[n-1]) r.push('SUM の 2 の補数'); if(((~sm)&255)===b[n-1]) r.push('SUM の反転'); }
+  return r;
 }
 function fmtBaud(b){ return b>=1000?(b/1000).toFixed(b%1000?1:0)+'k':String(b||'--'); }
 function rsShow(){
   $('rsBaudVal').textContent=fmtBaud(baud); $('rsParVal').textContent='8'+rsPar+'1'+(rsUerr>0?'  ERR '+rsUerr:''); $('rsParVal').classList.toggle('ng',rsUerr>0);
   $('rsViewVal').textContent=rsView==='ascii'?'ASCII':'HEX'; $('rsDecVal').textContent=rsDec==='modbus'?'MODBUS':'RAW';
-  $('rsTxVal').textContent=txEn?'ON':'OFF'; $('rsTxVal').classList.toggle('on',txEn); $('rsTxVal').classList.toggle('off',!txEn); $('btnTxSend').classList.toggle('dis',!txEn); $('rsCnt').textContent=String(nFr);
-  setSeg('segBd',baud); setSeg('segPa',rsPar); setSeg('segFv',rsView); setSeg('segDec',rsDec); setSeg('segTxEn',txEn?1:0); setSeg('segTf',txFmt); setSeg('segTa',txAdd);
+  $('rsTxVal').textContent=txRepT?'くり返し':txEn?'ON':'OFF'; $('rsTxVal').classList.toggle('on',txEn); $('rsTxVal').classList.toggle('off',!txEn); $('btnTxSend').classList.toggle('dis',!txEn); $('rsCnt').textContent=txRepT?txRepN+' 回送信':String(nFr);
+  setSeg('segBd',baud); setSeg('segPa',rsPar); setSeg('segFv',rsView); setSeg('segDec',rsDec); setSeg('segTxEn',txEn?1:0); setSeg('segTf',txFmt); setSeg('segTa',txAdd); setSeg('segTxRep',txRep);
 }
 // 送るバイト列（入力 + 末尾に付けるもの）。入力が正しくなければ null
 function txBytes(){
@@ -2018,6 +2112,7 @@ function txSend(){
   if(!b){ msg('入力が正しくありません'); return; }
   if(b.length>64){ msg('64 バイトまでです'); return; }
   const hex=bytesHex(b,''); txQ.push({hex:hex,at:Date.now()}); if(txQ.length>20) txQ.shift(); send('!TX='+hex+'\n'); rsSave();
+  return true;   // r56: 送れたら true（くり返しの開始に使う）
 }
 
 // ---------- 導通の音 ----------
@@ -2081,18 +2176,17 @@ function sheet(id){
 }
 document.querySelectorAll('[data-sheet]').forEach(b=>b.onclick=()=>sheet(b.dataset.sheet));
 document.querySelectorAll('.sheet .x').forEach(b=>b.onclick=()=>sheet(null));
-// r54: ボタン列は、メニューのボタン（上の右端。全画面のときは波形の左下）を押したときだけ出す。もう一度押すか、波形やグラフに触れると隠れる
+// r56: 全画面のときだけ、ボタン列を隠す。波形の左下のメニューのボタンで出て、もう一度押すか、波形に触れると隠れる。全画面を終えると、いつもどおり出る
 function railOpen(){ return document.body.classList.contains('rail-open'); }
 function setRail(on){
-  document.body.classList.toggle('rail-open',on); $('btnRail').classList.toggle('on',on); $('scMenu').classList.toggle('on',on);
+  document.body.classList.toggle('rail-open',on); $('scMenu').classList.toggle('on',on);
   requestAnimationFrame(()=>{ if(tab==='env') drawEnv(); if(tab==='plot') drawPlot(); if(tab==='scope') drawScope(); });
 }
-$('btnRail').onclick=()=>setRail(!railOpen());
 $('scMenu').onclick=()=>setRail(!railOpen());
 $('scRun2').onclick=()=>$('btnRun').click();
 document.querySelector('.topName').onclick=()=>sheet('shMenu');   // 画面の名前を押すと、画面の一覧
 // 波形やグラフに触れたら隠す。その 1 回は、ほかの操作（ずらす、値を出す）として扱わない
-$('stage').addEventListener('pointerdown',e=>{ if(railOpen()&&e.target.tagName==='CANVAS'){ e.stopPropagation(); e.preventDefault(); setRail(false); } },true);
+$('stage').addEventListener('pointerdown',e=>{ if(railOpen()&&document.body.classList.contains('scope-focus')&&e.target.tagName==='CANVAS'){ e.stopPropagation(); e.preventDefault(); setRail(false); } },true);
 $('msg').onclick=()=>msg('');
 function syncMode(){ if(connected&&tab!=='scope'){ const md={volt:'V',plot:'P',cont:'C',brk:bkOk()?'B':null,rs485:'R',env:fwNum>=1.15?'E':'V',info:'I'}[tab]; if(md) gotoMode(md); } }
 // r36: 本体のボタンで画面が変わったら、アプリの画面も合わせる。
@@ -2237,7 +2331,7 @@ $('btnFftWin').onclick=()=>{ fftHann=!fftHann; $('btnFftWin').textContent=fftHan
 (function(){
   const cv=$('cvFft'), pts=new Map(); let drag=null, pinch=null, lastTap=0;
   const pos=e=>{ const r=cv.getBoundingClientRect(); return [e.clientX-r.left, e.clientY-r.top]; };
-  const clampF=()=>{ let w=Math.min(1,Math.max(8/((sc?sc.v.length:128)/2),fftV.f1-fftV.f0)); let a=Math.min(1-w,Math.max(0,fftV.f0)); fftV.f0=a; fftV.f1=a+w; };
+  const clampF=()=>{ let w=Math.min(1,Math.max(8/(fftGeo&&fftGeo.K?fftGeo.K:64),fftV.f1-fftV.f0)); let a=Math.min(1-w,Math.max(0,fftV.f0)); fftV.f0=a; fftV.f1=a+w; };
   cv.addEventListener('pointerdown',e=>{
     e.preventDefault(); cv.setPointerCapture(e.pointerId); pts.set(e.pointerId,pos(e));
     if(pts.size===2){ const p=[...pts.values()]; drag=null;
@@ -2294,6 +2388,7 @@ $('scTbQuick').onclick=()=>sheet('shAxis');
 $('scVdQuick').onclick=()=>sheet('shAxis');
 $('scTrQuick').onclick=()=>sheet('shTrig');
 function setFocus(on){
+  if(railOpen()) setRail(false);                 // r56: 全画面に入るとき・出るときは、「メニューで出した」状態を消しておく
   document.body.classList.toggle('scope-focus',on);
   $('scFocus').innerHTML=ic(on?'shrink':'expand'); $('scFocus').setAttribute('aria-label',on?'全画面表示を終了':'全画面表示');
   sheet(null);
@@ -2341,14 +2436,14 @@ $('btnBkClr').onclick=()=>{ bkLog=[]; bkEn=0; bkN=-1; send('!BKC\n'); };
 $('btnBkCsv').onclick=brkCsv;
 $('btnZero').onclick=()=>sendKey('x');
 $('btnZeroClr').onclick=()=>sendKey('X');
-$('btnFrClr').onclick=()=>{ sendKey('c'); frames=[]; nFr=0; drawFrames(); rsShow(); };
+$('btnFrClr').onclick=()=>{ sendKey('c'); frReset(); };
 $('btnFrPause').onclick=()=>{ frPause=!frPause; $('btnFrPause').classList.toggle('on',frPause); $('btnFrPause').innerHTML=frPause?ic('play')+'再開':ic('hold')+'一時停止'; };
 $('rsBusQuick').onclick=()=>sheet('shBus'); $('rsViewQuick').onclick=()=>sheet('shView'); $('rsTxQuick').onclick=()=>sheet('shTx');
 document.querySelectorAll('#segBd button').forEach(x=>x.onclick=()=>{ if(!connected) return; const v=+x.dataset.v;
   if(demo||fwNum>=1.25) send('!BD='+v+'\n');
   else if((v===38400||v===307200)&&v!==baud) sendKey('b');
   else if(v!==baud){ msg('この速度は本体のファーム 1.25 以上が必要です'); return; }
-  baud=v; frames=[]; nFr=0; drawFrames(); rsShow(); });
+  baud=v; frReset(); });
 document.querySelectorAll('#segPa button').forEach(x=>x.onclick=()=>{ if(!connected) return; if(!demo&&fwNum<1.25){ msg('パリティの変更は本体のファーム 1.25 以上が必要です'); return; } rsPar=x.dataset.v; send('!PA='+rsPar+'\n'); rsShow(); });
 document.querySelectorAll('#segFv button').forEach(x=>x.onclick=()=>{ rsView=x.dataset.v; rsSave(); rsShow(); drawFrames(); });
 document.querySelectorAll('#segDec button').forEach(x=>x.onclick=()=>{ rsDec=x.dataset.v; rsSave(); rsShow(); drawFrames(); });
@@ -2358,7 +2453,27 @@ document.querySelectorAll('#segTf button').forEach(x=>x.onclick=()=>{ txFmt=x.da
 document.querySelectorAll('#segTa button').forEach(x=>x.onclick=()=>{ txAdd=x.dataset.v; rsShow(); txShow(); rsSave(); });
 $('txIn').oninput=()=>{ txSel=-1; txShow(); };
 $('txIn').onkeydown=e=>{ if(e.key==='Enter'){ e.preventDefault(); $('txIn').blur(); txSend(); } };
-$('btnTxSend').onclick=txSend;
+// r56: くり返し送る。送信が「入」で、RS-485 の画面にいる間だけ続く。10 分または 3000 回で自動で止まる
+function txRepStop(why){ if(!txRepT) return; clearInterval(txRepT); txRepT=null; $('btnTxSend').textContent='送信'; rsShow(); if(why) msg(why,true); }
+$('btnTxSend').onclick=()=>{
+  if(txRepT){ txRepStop('くり返しを止めました'); return; }
+  if(!txSend()||!txRep) return;
+  txRepN=1; txRepAt=Date.now(); $('btnTxSend').textContent='停止';
+  txRepT=setInterval(()=>{
+    if(!connected||!txEn||tab!=='rs485'||!txBytes()){ txRepStop('くり返しを止めました'); return; }
+    if(txRepN>=3000||Date.now()-txRepAt>600000){ txRepStop('くり返しを止めました（10 分または 3000 回）'); return; }
+    if(txSend()) txRepN++; rsShow();
+  },txRep); rsShow();
+};
+document.querySelectorAll('#segTxRep button').forEach(b=>b.onclick=()=>{ txRep=+b.dataset.v; txRepStop(''); rsShow(); });
+// r56: 絞り込みと、まとめ
+function frFiltSet(){ const q=$('flIn').value.trim(), hb=hexToBytes(q); frFilt.q=q; frFilt.hex=hb?bytesHex(hb):null; setSeg('segFlDir',frFilt.dir); $('btnFlNg').classList.toggle('on',frFilt.ng); drawFrames(); }
+$('flIn').oninput=frFiltSet;
+document.querySelectorAll('#segFlDir button').forEach(b=>b.onclick=()=>{ frFilt.dir=b.dataset.v; frFiltSet(); });
+$('btnFlNg').onclick=()=>{ frFilt.ng=!frFilt.ng; if(frFilt.ng&&rsDec!=='modbus') msg('エラーの判定は、「表示」の解読を Modbus RTU にしたときに働きます'); frFiltSet(); };
+$('btnFlClr').onclick=()=>{ $('flIn').value=''; frFilt.dir=''; frFilt.ng=false; frFiltSet(); sheet(null); };
+$('btnFrSum').onclick=()=>{ frSum=!frSum; drawFrames(); };
+setSeg('segFlDir','');
 // 登録。同じ名前があれば上書き、名前がなければ同じ内容のものを上書き。新しいものが先頭
 function presetAdd(n,t,f,a){
   n=cutUtf8((n||'').trim(),60); t=t.trim();
@@ -2379,16 +2494,21 @@ $('btnTxSave').onclick=()=>{ const t=$('txIn').value.trim(); if(!t||!txBytes()){
 $('btnTxDel').onclick=()=>{ const n=$('txName').value.trim(), t=$('txIn').value.trim(), k=txPresets.length;
   const del=txPresets.filter((p,i)=>(txSel>=0?i===txSel:(n?p.n===n:p.t===t))); txPresets=txPresets.filter(p=>!del.includes(p)); if(devStore) del.forEach(p=>devSend('PD',p)); txSel=-1; rsSave(); txShow(); if(txPresets.length<k) msg('削除しました',true); };
 // ログの行を押すと、その 1 件をコピー・登録・送信欄へ移せる
-$('frames').onclick=e=>{ const r=e.target.closest('.fr'); if(!r) return; const f=frames[+r.dataset.i]; if(!f) return; frSel=f;
+$('frames').onclick=e=>{ const r=e.target.closest('.fr'); if(!r) return; const f=frShown[+r.dataset.i]; if(!f) return; frSel=f;
   const d=frDecode(f), cut=f.n*2>f.fr.length;
   $('frInfo').textContent=(f.t/1000).toFixed(3)+' s　'+f.dir+'　'+f.n+' バイト'+(cut?'　先頭 '+f.b.length+' バイトのみ':'');
   $('frHex').innerHTML=bytesHex(f.b)+(d?'<em>'+esc(d.t)+'</em>':''); $('frName').value='';
+  // r56: 前のフレームからの時間、文字での表示、末尾の検査がどの方式と合うか
+  { const L=[]; if(f.dt!==null&&f.dt!==undefined) L.push((f.rep?'返事まで 約 '+frMs(f.gap)+'（送り終わりから、返事の始まりまで）':'前のフレームから +'+frMs(f.dt)+'（間の無通信 約 '+frMs(f.gap)+'）'));
+    L.push('文字: '+bytesAscii(f.b));
+    if(cut) L.push('末尾の検査: 途中までしか届いていないので調べられません'); else { const c=frChkFind(f.b); L.push('末尾の検査: '+(c.length?c.join('、')+' と一致':'CRC16・XOR・SUM のどれとも一致しません')); }
+    $('frChk').textContent=L.join('\n'); }
   if(!$('shFr').classList.contains('open')) sheet('shFr'); };
 $('btnFrCopy').onclick=()=>{ if(frSel) copyText(bytesHex(frSel.b)); };
 $('btnFrLoad').onclick=()=>{ if(!frSel) return; $('txIn').value=bytesHex(frSel.b); $('txName').value=$('frName').value; txFmt='hex'; txAdd='none'; txSel=-1; rsShow(); txShow(); rsSave(); sheet('shTx'); };
 $('btnFrSave').onclick=()=>{ if(!frSel) return; if(presetAdd($('frName').value,bytesHex(frSel.b),'hex','none')) sheet(null); };
 $('txName').oninput=()=>{ txSel=-1; };
-$('btnFrCsv').onclick=()=>{ if(!frames.length){ msg('記録がありません'); return; } saveCsv('rs485.csv','time_ms,dir,len,hex,decode\n'+[...frames].reverse().map(f=>{ const d=frDecode(f); return f.t+','+f.dir+','+f.n+','+bytesHex(f.b)+','+(d?'"'+d.t.replace(/"/g,'""')+'"':''); }).join('\n')); };
+$('btnFrCsv').onclick=()=>{ if(!frames.length){ msg('記録がありません'); return; } saveCsv('rs485.csv','time_ms,dir,len,hex,decode,dt_ms,gap_ms,reply\n'+[...frames].reverse().map(f=>{ const d=frDecode(f); return f.t+','+f.dir+','+f.n+','+bytesHex(f.b)+','+(d?'"'+d.t.replace(/"/g,'""')+'"':'')+','+(f.dt==null?'':f.dt)+','+(f.gap==null?'':f.gap.toFixed(1))+','+(f.rep?1:0); }).join('\n')); };   // r56: 時間の列を足した
 // ---- 本体の名前 ----
 function nameShow(){ $('iName').textContent=devName||'--'; document.querySelector('.brandname').textContent=connected&&devName?devName:'XIAO METER'; }
 function nameCheck(){ const t=$('nameIn').value.trim(), n=enc.encode(t).length, el=$('nameInfo'); const ok=n>=1&&n<=20&&!/[\x00-\x1f\x7f]/.test(t);
