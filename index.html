@@ -691,7 +691,7 @@ body.scope-focus #scope #scCur{position:absolute;left:8px;bottom:50px;z-index:7;
     <div class="card"><span class="cap">温度</span><div class="num"><b id="eT">--.-</b><small>°C</small></div><span class="mm" id="eTmm">最低 -- / 最高 --</span></div>
     <div class="card"><span class="cap">湿度</span><div class="num"><b id="eH">--</b><small>%</small></div><span class="mm" id="eHmm">最低 -- / 最高 --</span></div>
   </div>
-  <div class="cw"><canvas id="cvEnv"></canvas></div>
+  <div class="cw"><canvas id="cvEnv" style="touch-action:none"></canvas></div>
   <div id="logInfo" class="note">記録なし</div>
 </section>
 
@@ -968,7 +968,7 @@ function setConn(){
   $('btnConn').className=connected?'':'pri'; $('btnDemo').style.display=connected&&!demo?'none':''; $('btnDemo').classList.toggle('on',!!demo); $('btnDemo').textContent=demo?'デモ終了':'デモ'; $('demoChip').style.display=demo?'':'none'; if(!connected) $('sub').innerHTML='<span class="chip dim">未接続</span>';
 }
 // アプリの版。情報の画面に出す（GitHub に上げた版が新しいかどうかを見分けるため）
-const APP_VER='2026-12-08 r60';
+const APP_VER='2026-12-10 r62';
 let fwNum=0, sentLog=[], lastErr='', nSb=0, keyInit=false;
 // 本体のボタン操作など 1 文字の命令。ファーム 1.14 以上は !KEY= の行で送る（1 文字のままだと、行の一部が欠けたときに誤動作するため）
 function sendKey(k){ return send(fwNum>=1.14?'!KEY='+k+'\n':k); }
@@ -1193,6 +1193,8 @@ function demoCmd(c){
 }
 
 // ---------- 受信処理 ----------
+function nzTxt(o){ return typeof o.nz==='number'&&o.nz>=0.05?'　ノイズ '+o.nz.toFixed(2)+' Vpp':''; }   // r61
+function faultTxt(o){ return (o.why==='D'?'直流 '+fmtV(o.ext,1)+' V':o.why==='P'?'ノイズ '+fmtV(o.ext,1)+' V':o.why==='O'?'範囲外':'外部電圧 '+fmtV(o.ext,1)+' V')+'　本体の SW2 で解除'; }   // r61
 function fmtV(v,r){ if(typeof v!=='number'||!isFinite(v)) return '--'; return (v>=0?'+':'')+v.toFixed(r===0||Math.abs(v)>=10?2:3); }   // r57: 値がないときは '--'
 function handle(o){
   if(o.sb){
@@ -1249,7 +1251,7 @@ function handle(o){
     const box=$('contBox'),short=o.s==='SHORT';
     box.className=short?'short':(o.s==='VOLT'||o.s==='FAULT')?'volt':'';
     $('contWord').textContent={SHORT:'導通',OPEN:'開放',R:'抵抗あり',VOLT:'電圧あり',CHK:'確認中',OFF:'停止中',FAULT:'電圧を検出'}[o.s]||o.s;
-    $('contOhm').textContent=o.s==='OFF'?'本体の SW2 長押しで測定を始めます':o.s==='FAULT'?'外部電圧 '+fmtV(o.ext,1)+' V　本体の SW2 で解除':o.s==='VOLT'?'外部電圧 '+fmtV(o.ext,1)+' V':(o.s==='SHORT'||o.s==='R')?(o.ohm>=1000?(o.ohm/1000).toFixed(1)+' kΩ':o.ohm.toFixed(0)+' Ω')+(o.zero?'　ゼロ調整 '+o.zero.toFixed(0)+'Ω':''):'\u00a0';
+    $('contOhm').textContent=o.s==='OFF'?'本体の SW2 長押しで測定を始めます'+nzTxt(o):o.s==='FAULT'?faultTxt(o):o.s==='VOLT'?'外部電圧 '+fmtV(o.ext,1)+' V':(o.s==='SHORT'||o.s==='R')?(o.ohm>=1000?(o.ohm/1000).toFixed(1)+' kΩ':o.ohm.toFixed(0)+' Ω')+(o.zero?'　ゼロ調整 '+o.zero.toFixed(0)+'Ω':''):'\u00a0';
     tone(short&&tab==='cont');
   }else if(o.bk){
     devMode='B'; contLast=Date.now(); brkShow(o); followDev();
@@ -1383,45 +1385,126 @@ function envShow(){
   $('eTmm').textContent=L.length?'最低 '+a.toFixed(1)+' / 最高 '+b.toFixed(1):'最低 -- / 最高 --';
   $('eHmm').textContent=L.length?'最低 '+c.toFixed(0)+' / 最高 '+d.toFixed(0):'最低 -- / 最高 --';
   $('btnLogRun').innerHTML=logOn?ic('stop')+'記録停止':ic('rec')+'記録開始'; $('btnLogRun').classList.toggle('rec',logOn);
-  $('btnLogInt').innerHTML=ic('clock')+'間隔 '+fmtDur(logInt); $('btnLogWin').innerHTML=ic('axis')+'表示 '+(logWin?fmtDur(logWin):'全部');
+  $('btnLogInt').innerHTML=ic('clock')+'間隔 '+fmtDur(logInt); $('btnLogWin').innerHTML=ic('axis')+'表示 '+(envView||envY?'手動':logWin?fmtDur(logWin):'全部');
   if(logSrc==='dev'&&!demo) $('logInfo').textContent=L.length?'本体の記録　'+L.length+' 点　'+fmtDay(L[0][0])+' から '+fmtDur((L[L.length-1][0]-L[0][0])/1000)+(devLog.est?'　時刻は推定':'')+(L.some(p=>p[4])?'　網掛け: 起動後 40 分':''):'本体の記録なし';
   else $('logInfo').textContent=L.length?(logOn?'記録中　':'停止中　')+L.length+' 点　'+fmtClock(L[0][0])+' から '+fmtDur((L[L.length-1][0]-L[0][0])/1000)+'　あと '+fmtDur((LOG_MAX-L.length)*logInt)+' 記録可':(logOn?'記録中':'記録なし');
   drawEnv();
 }
+// r62: グラフの見方。envView=null なら自動（「表示」の長さで、いちばん新しい所を追う）。指で動かすと {t0,t1} [ms] に固定する。
+//      envY=null なら縦は自動（見えている範囲の最小〜最大）。縦に動かすと {tl,th,hl,hh} に固定する。envMark は、タップした点の時刻。
+let envView=null, envY=null, envMark=null, envG=null;
+const ENV_MIN_SPAN=5000;
+function envIdx(L,t){ let lo=0, hi=L.length; while(lo<hi){ const m=(lo+hi)>>1; if(L[m][0]<t) lo=m+1; else hi=m; } return lo; }   // 時刻が t 以上の最初の点
+function envExtent(){ const L=envLog(), isDev=logSrc==='dev'&&!demo; if(!L.length){ const n=Date.now(); return [n-60000,n]; } return [L[0][0], Math.max(L[L.length-1][0], logOn&&!isDev?Date.now():0)]; }
+function envClamp(t0,t1){
+  const [d0,d1]=envExtent(), mx=Math.max((d1-d0)*1.2,60000); let sp=Math.min(mx,Math.max(ENV_MIN_SPAN,t1-t0)); const c=(t0+t1)/2; t0=c-sp/2;
+  t0=Math.min(d1-sp*0.1,Math.max(d0-sp*0.9,t0)); return {t0:t0,t1:t0+sp};
+}
+function envReset(){ envView=null; envY=null; envMark=null; }
 function drawEnv(){
   const [c,W,H]=prep($('cvEnv')); const L=envLog(), Lm=44, Rm=40, Tm=10, Bm=20, pw=W-Lm-Rm, ph=H-Tm-Bm;
   const isDev=logSrc==='dev'&&!demo;
-  const tEnd=L.length?Math.max(L[L.length-1][0],logOn&&!isDev?Date.now():0):Date.now(), tBeg=logWin?tEnd-logWin*1000:(L.length?L[0][0]:tEnd-60000), span=Math.max(tEnd-tBeg,1000);
-  const P=L.filter(p=>p[0]>=tBeg);
-  let a=Infinity,b=-Infinity,cc=Infinity,d=-Infinity; P.forEach(p=>{a=Math.min(a,p[1]);b=Math.max(b,p[1]);cc=Math.min(cc,p[2]);d=Math.max(d,p[2]);});
-  if(!P.length){ a=20;b=30;cc=30;d=60; }
-  const [tl,th]=range(a,b,1), [hl,hh]=range(cc,d,5);
+  let tBeg, tEnd;
+  if(envView){ tBeg=envView.t0; tEnd=envView.t1; }
+  else { tEnd=L.length?Math.max(L[L.length-1][0],logOn&&!isDev?Date.now():0):Date.now(); tBeg=logWin?tEnd-logWin*1000:(L.length?L[0][0]:tEnd-60000); }
+  const span=Math.max(tEnd-tBeg,1000);
+  const v0=envIdx(L,tBeg), v1=envIdx(L,tBeg+span+1), i0=Math.max(0,v0-1), i1=Math.min(L.length,v1+1);   // 見えている点 v0〜v1、線は両隣まで引く
+  let a=Infinity,b=-Infinity,cc=Infinity,d=-Infinity;
+  for(let i=(v1>v0?v0:i0), e=(v1>v0?v1:i1); i<e; i++){ const p=L[i]; if(p[1]<a)a=p[1]; if(p[1]>b)b=p[1]; if(p[2]<cc)cc=p[2]; if(p[2]>d)d=p[2]; }
+  if(a===Infinity){ a=20;b=30;cc=30;d=60; }
+  let [tl,th]=range(a,b,1), [hl,hh]=range(cc,d,5);
+  if(envY){ tl=envY.tl; th=envY.th; hl=envY.hl; hh=envY.hh; }
+  envG={Lm,pw,Tm,ph,tBeg,span,tl,th,hl,hh,W,H};
   c.font='11px -apple-system,sans-serif'; c.lineWidth=1; c.textBaseline='middle';
+  const td=(th-tl)<0.8?2:1, hd=(hh-hl)<8?1:0;
   for(let j=0;j<=4;j++){ const y=Math.round(Tm+ph*j/4)+0.5; c.strokeStyle='#1c2030'; c.beginPath(); c.moveTo(Lm,y); c.lineTo(Lm+pw,y); c.stroke();
-    c.fillStyle='#ff9f6b'; c.textAlign='right'; c.fillText((th-(th-tl)*j/4).toFixed(1),Lm-5,y);
-    c.fillStyle='#64d2ff'; c.textAlign='left'; c.fillText((hh-(hh-hl)*j/4).toFixed(0)+'%',Lm+pw+5,y); }
+    c.fillStyle='#ff9f6b'; c.textAlign='right'; c.fillText((th-(th-tl)*j/4).toFixed(td),Lm-5,y);
+    c.fillStyle='#64d2ff'; c.textAlign='left'; c.fillText((hh-(hh-hl)*j/4).toFixed(hd)+'%',Lm+pw+5,y); }
   c.textBaseline='bottom'; c.fillStyle='#8d92a2';
-  for(let i=0;i<=4;i++){ const x=Lm+pw*i/4; c.strokeStyle='#1c2030'; c.beginPath(); c.moveTo(Math.round(x)+0.5,Tm); c.lineTo(Math.round(x)+0.5,Tm+ph); c.stroke(); c.textAlign=i===0?'left':i===4?'right':'center'; if(span>72e6){ if(i%2===0) c.fillText(fmtDay(tBeg+span*i/4),x,H-2); } else c.fillText(fmtClock(tBeg+span*i/4,span<600000),x,H-2); }
+  const day=span>72e6||new Date(tBeg).toDateString()!==new Date().toDateString(), lab=t=>span>72e6?fmtDay(t):fmtClock(t,span<600000);
+  const every=(Math.max(c.measureText(lab(tBeg)).width,day&&span<=72e6?c.measureText(fmtDay(tBeg)).width:0)+10)*5>pw?2:1;   // 目盛りの文字が重なるときは 1 つおき
+  for(let i=0;i<=4;i++){ const x=Lm+pw*i/4; c.strokeStyle='#1c2030'; c.beginPath(); c.moveTo(Math.round(x)+0.5,Tm); c.lineTo(Math.round(x)+0.5,Tm+ph); c.stroke(); c.textAlign=i===0?'left':i===4?'right':'center';
+    if(i%every===0) c.fillText(i===0&&day&&span<=72e6?fmtDay(tBeg):lab(tBeg+span*i/4),x,H-2); }
   c.textBaseline='top'; c.textAlign='left'; c.fillStyle='#ff9f6b'; c.fillText('温度 °C',Lm+4,Tm+2); c.textAlign='right'; c.fillStyle='#64d2ff'; c.fillText('湿度',Lm+pw-4,Tm+2);
-  if(!P.length) return;
+  if(i1<=i0) return;
   const X=t=>Lm+pw*(t-tBeg)/span;
+  c.save(); c.beginPath(); c.rect(Lm,Tm,pw,ph); c.clip();
   if(isDev){ c.fillStyle='rgba(140,146,162,.26)'; let a0=-1,a1=-1;   // 本体が起きていた時刻から 40 分（本体の熱が残る。v1.50t の確認で約 40 分）
     const fl=()=>{ if(a0>=0){ const x0=Math.max(Lm,X(a0)), x1=Math.min(Lm+pw,X(a1)); if(x1>x0) c.fillRect(x0,Tm,x1-x0,ph); } };
-    L.forEach(p=>{ if(!p[4]) return; const e=p[0]+DL_WARM; if(a0>=0&&p[0]<=a1){ a1=Math.max(a1,e); } else { fl(); a0=p[0]; a1=e; } }); fl(); }
+    for(let i=envIdx(L,tBeg-DL_WARM); i<v1; i++){ const p=L[i]; if(!p[4]) continue; const e=p[0]+DL_WARM; if(a0>=0&&p[0]<=a1){ a1=Math.max(a1,e); } else { fl(); a0=p[0]; a1=e; } } fl(); }
+  const n=i1-i0, dense=n>pw*3;
   [[1,tl,th,'#ff9f6b'],[2,hl,hh,'#64d2ff']].forEach(([k,lo,hi,col])=>{ c.strokeStyle=col; c.fillStyle=col; c.lineWidth=1.8; c.lineJoin='round'; c.beginPath();
-    P.forEach((p,i)=>{ const x=X(p[0]), y=Tm+ph*(hi-p[k])/(hi-lo); i?c.lineTo(x,y):c.moveTo(x,y); }); c.stroke();
-    if(P.length<40) P.forEach(p=>{ c.beginPath(); c.arc(X(p[0]),Tm+ph*(hi-p[k])/(hi-lo),2.2,0,6.3); c.fill(); }); });
+    const Y=v=>Tm+ph*(hi-v)/(hi-lo);
+    if(dense){ let px=-1e9, mn=0, mx=0, first=true;   // 点が多いときは、画面の 1 列ごとに最小と最大だけを引く
+      for(let i=i0;i<=i1;i++){ const p=i<i1?L[i]:null, x=p?Math.round(X(p[0])):1e9;
+        if(x!==px){ if(px>-1e9){ if(first){ c.moveTo(px,Y(mn)); first=false; } else c.lineTo(px,Y(mn)); c.lineTo(px,Y(mx)); } px=x; if(p){ mn=mx=p[k]; } }
+        else { if(p[k]<mn) mn=p[k]; if(p[k]>mx) mx=p[k]; } } }
+    else for(let i=i0;i<i1;i++){ const p=L[i], x=X(p[0]), y=Y(p[k]); i>i0?c.lineTo(x,y):c.moveTo(x,y); }
+    c.stroke();
+    if(n<40) for(let i=i0;i<i1;i++){ const p=L[i]; c.beginPath(); c.arc(X(p[0]),Y(p[k]),2.2,0,6.3); c.fill(); } });
+  let mk=null;
+  if(envMark!==null){ const j=envIdx(L,envMark); mk=j<L.length&&L[j][0]===envMark?L[j]:null; if(!mk) envMark=null; }
+  if(mk&&mk[0]>=tBeg&&mk[0]<=tBeg+span){ const x=Math.round(X(mk[0]))+0.5;   // タップした点: 縦の線と、線の上の丸
+    c.strokeStyle='#e8eaf0'; c.lineWidth=1; c.setLineDash([4,3]); c.beginPath(); c.moveTo(x,Tm); c.lineTo(x,Tm+ph); c.stroke(); c.setLineDash([]);
+    [[1,tl,th,'#ff9f6b'],[2,hl,hh,'#64d2ff']].forEach(([k,lo,hi,col])=>{ c.fillStyle=col; c.strokeStyle='#0b0d12'; c.lineWidth=1.5; c.beginPath(); c.arc(x,Tm+ph*(hi-mk[k])/(hi-lo),4.5,0,6.3); c.fill(); c.stroke(); }); }
+  c.restore();
+  if(mk){ const d=new Date(mk[0]), z=v=>String(v).padStart(2,'0');   // タップした点の時刻と値（グラフの上の真ん中）
+    const t1=(d.getMonth()+1)+'/'+d.getDate()+' '+z(d.getHours())+':'+z(d.getMinutes())+':'+z(d.getSeconds()), t2=mk[1].toFixed(2)+' °C', t3=mk[2].toFixed(1)+' %';
+    c.font='600 13px -apple-system,sans-serif'; c.textBaseline='middle'; c.textAlign='left';
+    const w1=c.measureText(t1).width, w2=c.measureText(t2).width, w3=c.measureText(t3).width, g=10, bw=w1+w2+w3+g*2+16, bx=Math.max(2,Math.min(W-bw-2,Lm+pw/2-bw/2)), by=Tm+16;
+    c.fillStyle='rgba(11,13,18,.88)'; c.strokeStyle='#3a4054'; c.lineWidth=1; c.beginPath(); if(c.roundRect) c.roundRect(bx,by,bw,22,6); else c.rect(bx,by,bw,22); c.fill(); c.stroke();
+    c.fillStyle='#e8eaf0'; c.fillText(t1,bx+8,by+11.5); c.fillStyle='#ff9f6b'; c.fillText(t2,bx+8+w1+g,by+11.5); c.fillStyle='#64d2ff'; c.fillText(t3,bx+8+w1+g+w2+g,by+11.5); }
 }
+// r62: グラフの操作（FFT の画面と同じ決まり）。2 本指を横に開く・閉じる＝時間の拡大・縮小、縦に開く・閉じる＝値の拡大・縮小、1 本指でなぞる＝スクロール、
+//      タップ＝その時刻にいちばん近い点の時刻と値、すばやく 2 回タップ＝元の表示（自動）に戻す。マウスのホイールは時間の拡大・縮小
+(function(){
+  const cv=$('cvEnv'), pts=new Map(); let drag=null, pinch=null, lastTap=0;
+  const pos=e=>{ const r=cv.getBoundingClientRect(); return [e.clientX-r.left, e.clientY-r.top]; };
+  const yNow=g=>({tl:g.tl,th:g.th,hl:g.hl,hh:g.hh});
+  const zoomT=(g,t0,t1,k,x)=>{ const w0=t1-t0, f=Math.min(1,Math.max(0,(x-g.Lm)/g.pw)), tc=t0+w0*f, w=Math.max(ENV_MIN_SPAN,w0/k); envView=envClamp(tc-w*f,tc-w*f+w); };
+  cv.addEventListener('pointerdown',e=>{
+    if(!envG) return; e.preventDefault(); try{ cv.setPointerCapture(e.pointerId); }catch(_){}
+    pts.set(e.pointerId,pos(e)); const g=envG;
+    if(pts.size===2){ const p=[...pts.values()]; drag=null; lastTap=0;
+      pinch={dx:Math.abs(p[0][0]-p[1][0]),dy:Math.abs(p[0][1]-p[1][1]),cx:(p[0][0]+p[1][0])/2,cy:(p[0][1]+p[1][1])/2,t0:g.tBeg,t1:g.tBeg+g.span,y:yNow(g)}; pinch.hor=pinch.dx>=pinch.dy; return; }
+    if(pts.size>2) return;
+    const now=Date.now(), [x,y]=pos(e);
+    if(now-lastTap<300){ lastTap=0; drag=null; envReset(); envShow(); return; }
+    lastTap=now; drag={x:x,y:y,t0:g.tBeg,t1:g.tBeg+g.span,yy:yNow(g),moved:false};
+  });
+  cv.addEventListener('pointermove',e=>{
+    if(!pts.has(e.pointerId)||!envG) return; pts.set(e.pointerId,pos(e)); const g=envG;
+    if(pinch&&pts.size>=2){ const p=[...pts.values()], dx=Math.abs(p[0][0]-p[1][0]), dy=Math.abs(p[0][1]-p[1][1]);
+      if(pinch.hor) zoomT(g,pinch.t0,pinch.t1,Math.max(dx,20)/Math.max(pinch.dx,20),pinch.cx);
+      else { const k=Math.max(pinch.dy,20)/Math.max(dy,20), f=Math.min(1,Math.max(0,(pinch.cy-g.Tm)/g.ph)), Y=pinch.y, o={};
+        [['tl','th',0.05,200],['hl','hh',0.5,400]].forEach(([a,b,mn,mx])=>{ const s0=Y[b]-Y[a], vc=Y[b]-s0*f, s1=Math.min(mx,Math.max(mn,s0*k)); o[b]=vc+s1*f; o[a]=o[b]-s1; }); envY=o; }
+      drawEnv(); return; }
+    if(!drag||pts.size!==1) return;
+    const [x,y]=pos(e); if(!drag.moved&&Math.hypot(x-drag.x,y-drag.y)<6) return;
+    drag.moved=true; lastTap=0;
+    const w=drag.t1-drag.t0, dt=-(x-drag.x)/g.pw*w; envView=envClamp(drag.t0+dt,drag.t1+dt);
+    if(envY){ const Y=drag.yy, f=(y-drag.y)/g.ph; envY={tl:Y.tl+(Y.th-Y.tl)*f,th:Y.th+(Y.th-Y.tl)*f,hl:Y.hl+(Y.hh-Y.hl)*f,hh:Y.hh+(Y.hh-Y.hl)*f}; }
+    drawEnv();
+  });
+  const up=e=>{
+    if(drag&&!drag.moved&&pts.size===1&&envG){ const g=envG, L=envLog();   // タップ: いちばん近い点
+      if(L.length&&drag.x>=g.Lm-8&&drag.x<=g.Lm+g.pw+8){ const t=g.tBeg+g.span*(drag.x-g.Lm)/g.pw; let j=envIdx(L,t); if(j>=L.length||(j>0&&t-L[j-1][0]<L[j][0]-t)) j--;
+        envMark=envMark===L[j][0]?null:L[j][0]; drawEnv(); } }
+    pts.delete(e.pointerId); if(pts.size<2){ if(pinch) envShow(); pinch=null; } if(pts.size===0){ if(drag&&drag.moved) envShow(); drag=null; }
+  };
+  cv.addEventListener('pointerup',up); cv.addEventListener('pointercancel',e=>{ pts.delete(e.pointerId); pinch=null; drag=null; envShow(); });
+  cv.addEventListener('wheel',e=>{ if(!envG) return; e.preventDefault(); const g=envG; zoomT(g,g.tBeg,g.tBeg+g.span,Math.pow(1.0015,-e.deltaY),pos(e)[0]); envShow(); },{passive:false});
+})();
 async function logWake(on){ try{ if(on&&navigator.wakeLock){ wakeLock=await navigator.wakeLock.request('screen'); } else if(wakeLock){ await wakeLock.release(); wakeLock=null; } }catch(e){} }
 document.addEventListener('visibilitychange',()=>{ if(logOn&&document.visibilityState==='visible') logWake(true); });
 $('btnLogRun').onclick=()=>{ logOn=!logOn; logLast=0; logWake(logOn); if(!logOn) logSave(true); envShow(); };
 $('btnLogInt').onclick=()=>{ logInt=LOG_INTS[(LOG_INTS.indexOf(logInt)+1)%LOG_INTS.length]; logSave(true); envShow(); };
-$('btnLogWin').onclick=()=>{ logWin=LOG_WINS[(LOG_WINS.indexOf(logWin)+1)%LOG_WINS.length]; envShow(); };
+$('btnLogWin').onclick=()=>{ if(envView||envY) envReset(); else logWin=LOG_WINS[(LOG_WINS.indexOf(logWin)+1)%LOG_WINS.length]; envShow(); };
 $('btnLogCsv').onclick=()=>{ const L=envLog(); if(!L.length){ msg('記録なし'); return; } const z=n=>String(n).padStart(2,'0');
   if(logSrc==='dev'&&!demo){ saveCsv('xiao_meter_device_log.csv','datetime,temp_c,humidity_pct,battery_v,awake\n'+L.map(p=>{ const d=new Date(p[0]); return d.getFullYear()+'-'+z(d.getMonth()+1)+'-'+z(d.getDate())+' '+z(d.getHours())+':'+z(d.getMinutes())+':'+z(d.getSeconds())+','+(p[1]===null?'':p[1])+','+(p[2]===null?'':p[2])+','+(p[3]===null?'':p[3])+','+(p[4]?1:0); }).join('\n')); return; }
   saveCsv('xiao_meter_log.csv','datetime,temp_c,humidity_pct,volt\n'+L.map(p=>{ const d=new Date(p[0]); return d.getFullYear()+'-'+z(d.getMonth()+1)+'-'+z(d.getDate())+' '+z(d.getHours())+':'+z(d.getMinutes())+':'+z(d.getSeconds())+','+p[1]+','+p[2]+','+(p[3]===null||p[3]===undefined?'':p[3]); }).join('\n')); };
 $('btnLogClr').onclick=()=>{ const now=Date.now(); if(now-logClrAt>3000){ logClrAt=now; msg('もう一度押すと全部消去'); return; }
-  logClrAt=0; if(demo) logDemo=[]; else if(logSrc==='dev'){ devLog={d:[],est:false}; devSave(); } else { logReal=[]; logSave(true); } msg(''); envShow(); };
+  logClrAt=0; envReset(); if(demo) logDemo=[]; else if(logSrc==='dev'){ devLog={d:[],est:false}; devSave(); } else { logReal=[]; logSave(true); } msg(''); envShow(); };
 
 // ---------- 本体の記録（r60。ファーム 1.51 以上） ----------
 // 本体は眠っていて、決まった間隔で起きて測る。読み出すと、ここに保存する（ページを開き直しても残る）。
@@ -1473,13 +1556,13 @@ function dlOnLgr(o){
 function dlDone(){
   const o=dlRd.info, R=dlRd.rows; let est=!o.ok||R.some(r=>r[0]>o.now+5);
   const d=R.map((r,i)=>[Math.round(est?o.pAt-(R.length-1-i)*o.sec*1000:dlMap(o,r[0])),r[1],r[2],r[3],r[4]]);
-  devLog={d:d.filter(r=>r[1]!==null),est,sec:o.sec,at:o.pAt,t0:o.t0}; devSave(); dlRd=null; logSrc='dev'; dlUiSave();
+  devLog={d:d.filter(r=>r[1]!==null),est,sec:o.sec,at:o.pAt,t0:o.t0}; devSave(); dlRd=null; logSrc='dev'; envReset(); dlUiSave();
   msg('読み出し '+devLog.d.length+' 点',true); dlShow(); envShow();
 }
 setInterval(()=>{ if(!dlRd) return; if(!connected){ dlRd=null; dlShow(); return; }
   if(Date.now()-dlRd.at>2500){ if(++dlRd.tries>6){ dlRd=null; msg('読み出しを中止しました（応答なし）'); dlShow(); return; } if(dlRd.wait){ dlRd.at=Date.now(); send('!LG\n'); } else dlReq(); } },500);
 document.querySelectorAll('#segDlInt button').forEach(b=>b.onclick=()=>{ dlInt=+b.dataset.v; dlUiSave(); dlShow(); });
-document.querySelectorAll('#segLogSrc button').forEach(b=>b.onclick=()=>{ logSrc=b.dataset.v; dlUiSave(); dlShow(); envShow(); });
+document.querySelectorAll('#segLogSrc button').forEach(b=>b.onclick=()=>{ logSrc=b.dataset.v; envReset(); dlUiSave(); dlShow(); envShow(); });
 $('btnDl').addEventListener('click',()=>{ dlShow(); if(dlFw()) send('!LG\n'); });
 $('btnDlStart').onclick=()=>{ if(!dlFw()) return;
   const unread=dlInfo&&dlInfo.n>0&&!(devLog.t0===dlInfo.t0&&devLog.d.length>=dlInfo.n);
@@ -2263,7 +2346,7 @@ function brkShow(o){
   const shown=run||o.n>0||o.el>0;
   $('brkN').textContent=shown?String(o.n):'--';
   $('brkWord').textContent={OFF:'停止中',CHK:'確認中',WAIT:'接続待ち',OK:'監視中',OPEN:'切れています',FAULT:'電圧を検出'}[o.s]||o.s;
-  $('brkSub').textContent=o.s==='OFF'?(o.n>0?'前回の結果です。本体の SW2 長押しで新しく始めます':'本体の SW2 長押しで始めます'):o.s==='FAULT'?'外部電圧 '+fmtV(o.ext,1)+' V　本体の SW2 で解除':o.s==='WAIT'?'両端をつないでください（判定 '+bkThName(o.th)+' 未満で開始）':o.s==='OPEN'?'切れてから '+bkDur(o.now):o.s==='OK'?(o.n>0?'最後の切れから '+bkSpan(o.ago/1000):'切れは見つかっていません')+(o.ohm>=0?'　いま '+o.ohm.toFixed(0)+' Ω':''):'\u00a0';
+  $('brkSub').textContent=o.s==='OFF'?(o.n>0?'前回の結果です。本体の SW2 長押しで新しく始めます':'本体の SW2 長押しで始めます')+nzTxt(o):o.s==='FAULT'?faultTxt(o):o.s==='WAIT'?'両端をつないでください（判定 '+bkThName(o.th)+' 未満で開始）'+nzTxt(o):o.s==='OPEN'?'切れてから '+bkDur(o.now):o.s==='OK'?(o.n>0?'最後の切れから '+bkSpan(o.ago/1000):'切れは見つかっていません')+(o.ohm>=0?'　いま '+o.ohm.toFixed(0)+' Ω':''):'\u00a0';
   $('brkMax').textContent=o.n>0?bkDur(o.mx):'--';
   $('brkTot').textContent=o.n>0?bkDur(o.tot*1000):'--';
   $('brkEl').textContent=o.el>0?bkSpan(o.el):'--';
