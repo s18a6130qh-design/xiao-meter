@@ -968,7 +968,7 @@ function setConn(){
   $('btnConn').className=connected?'':'pri'; $('btnDemo').style.display=connected&&!demo?'none':''; $('btnDemo').classList.toggle('on',!!demo); $('btnDemo').textContent=demo?'デモ終了':'デモ'; $('demoChip').style.display=demo?'':'none'; if(!connected) $('sub').innerHTML='<span class="chip dim">未接続</span>';
 }
 // アプリの版。情報の画面に出す（GitHub に上げた版が新しいかどうかを見分けるため）
-const APP_VER='2026-12-10 r63';
+const APP_VER='2026-12-10 r65';
 let fwNum=0, sentLog=[], lastErr='', nSb=0, keyInit=false;
 // 本体のボタン操作など 1 文字の命令。ファーム 1.14 以上は !KEY= の行で送る（1 文字のままだと、行の一部が欠けたときに誤動作するため）
 function sendKey(k){ return send(fwNum>=1.14?'!KEY='+k+'\n':k); }
@@ -1386,7 +1386,7 @@ function envShow(){
   $('eHmm').textContent=L.length?'最低 '+c.toFixed(0)+' / 最高 '+d.toFixed(0):'最低 -- / 最高 --';
   $('btnLogRun').innerHTML=logOn?ic('stop')+'記録停止':ic('rec')+'記録開始'; $('btnLogRun').classList.toggle('rec',logOn);
   $('btnLogInt').innerHTML=ic('clock')+'間隔 '+fmtDur(logInt); $('btnLogWin').innerHTML=ic('axis')+'表示 '+(logWin?fmtDur(logWin):'全部');
-  if(logSrc==='dev'&&!demo) $('logInfo').textContent=L.length?'本体の記録　'+L.length+' 点　'+fmtDay(L[0][0])+' から '+fmtDur((L[L.length-1][0]-L[0][0])/1000)+(devLog.est?'　時刻は推定':'')+(L.some(p=>p[4])?'　網掛け: 起動後 40 分':''):'本体の記録なし';
+  if(logSrc==='dev'&&!demo) $('logInfo').textContent=L.length?'本体の記録　'+L.length+' 点　'+fmtDay(L[0][0])+' から '+fmtDur((L[L.length-1][0]-L[0][0])/1000)+(devLog.est?'　時刻は推定':'')+(L.some(p=>p[4])?'　網掛け: 起動中':''):'本体の記録なし';
   else $('logInfo').textContent=L.length?(logOn?'記録中　':'停止中　')+L.length+' 点　'+fmtClock(L[0][0])+' から '+fmtDur((L[L.length-1][0]-L[0][0])/1000)+'　あと '+fmtDur((LOG_MAX-L.length)*logInt)+' 記録可':(logOn?'記録中':'記録なし');
   drawEnv();
 }
@@ -1431,9 +1431,10 @@ function drawEnv(){
   if(i1<=i0) return;
   const X=t=>Lm+pw*(t-tBeg)/span;
   c.save(); c.beginPath(); c.rect(Lm,Tm,pw,ph); c.clip();
-  if(isDev){ c.fillStyle='rgba(140,146,162,.26)'; let a0=-1,a1=-1;   // 本体が起きていた時刻から 40 分（本体の熱が残る。v1.50t の確認で約 40 分）
-    const fl=()=>{ if(a0>=0){ const x0=Math.max(Lm,X(a0)), x1=Math.min(Lm+pw,X(a1)); if(x1>x0) c.fillRect(x0,Tm,x1-x0,ph); } };
-    for(let i=envIdx(L,tBeg-DL_WARM); i<v1; i++){ const p=L[i]; if(!p[4]) continue; const e=p[0]+DL_WARM; if(a0>=0&&p[0]<=a1){ a1=Math.max(a1,e); } else { fl(); a0=p[0]; a1=e; } } fl(); }
+  if(isDev){ c.fillStyle='rgba(140,146,162,.26)';   // r65: 本体が起きていた間だけ（起きていた印の付いた点が続く範囲。前後に記録の間隔の半分ずつ）。r60〜r64 は、起きた時刻から 40 分だった
+    const hf=(devLog.sec||60)*500; let a0=-1,a1=-1;
+    const fl=()=>{ if(a0>=0){ const x0=Math.max(Lm,X(a0-hf)), x1=Math.min(Lm+pw,X(a1+hf)); if(x1>x0) c.fillRect(x0,Tm,Math.max(1.5,x1-x0),ph); a0=-1; } };
+    for(let i=i0;i<i1;i++){ const p=L[i]; if(p[4]){ if(a0<0) a0=p[0]; a1=p[0]; } else fl(); } fl(); }
   const n=i1-i0, dense=n>pw*3;
   [[1,tl,th,'#ff9f6b'],[2,hl,hh,'#64d2ff']].forEach(([k,lo,hi,col])=>{ c.strokeStyle=col; c.fillStyle=col; c.lineWidth=1.8; c.lineJoin='round'; c.beginPath();
     const Y=v=>Tm+ph*(hi-v)/(hi-lo);
@@ -2366,7 +2367,18 @@ function brkCsv(){
 }
 
 // ---------- CSV ----------
+// r64: iPhone・iPad では、共有シート（「ファイルに保存」など）で渡す。Bluefy のような WKWebView のブラウザは、リンクの download での保存が効かないことがある。
+//      共有が使えないとき・ほかの機器では、今までどおりリンクの download で保存する
+function isIos(){ return /iPhone|iPad|iPod/.test(navigator.userAgent)||(/Macintosh/.test(navigator.userAgent)&&navigator.maxTouchPoints>1); }
 function saveCsv(name,text){
+  if(isIos()&&navigator.canShare&&typeof File==='function'){
+    for(const ty of ['text/csv','text/plain']){ let f=null; try{ f=new File([text],name,{type:ty}); }catch(e){ break; }
+      let can=false; try{ can=navigator.canShare({files:[f]}); }catch(e){}
+      if(can){ navigator.share({files:[f]}).catch(e=>{ if(!e||e.name!=='AbortError') saveCsvLink(name,text); }); return; } }
+  }
+  saveCsvLink(name,text);
+}
+function saveCsvLink(name,text){
   const b=new Blob([text],{type:'text/csv'}),u=URL.createObjectURL(b),a=document.createElement('a');
   a.href=u; a.download=name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(u),3000);
 }
