@@ -968,7 +968,7 @@ function setConn(){
   $('btnConn').className=connected?'':'pri'; $('btnDemo').style.display=connected&&!demo?'none':''; $('btnDemo').classList.toggle('on',!!demo); $('btnDemo').textContent=demo?'デモ終了':'デモ'; $('demoChip').style.display=demo?'':'none'; if(!connected) $('sub').innerHTML='<span class="chip dim">未接続</span>';
 }
 // アプリの版。情報の画面に出す（GitHub に上げた版が新しいかどうかを見分けるため）
-const APP_VER='2026-12-10 r62';
+const APP_VER='2026-12-10 r63';
 let fwNum=0, sentLog=[], lastErr='', nSb=0, keyInit=false;
 // 本体のボタン操作など 1 文字の命令。ファーム 1.14 以上は !KEY= の行で送る（1 文字のままだと、行の一部が欠けたときに誤動作するため）
 function sendKey(k){ return send(fwNum>=1.14?'!KEY='+k+'\n':k); }
@@ -1385,13 +1385,15 @@ function envShow(){
   $('eTmm').textContent=L.length?'最低 '+a.toFixed(1)+' / 最高 '+b.toFixed(1):'最低 -- / 最高 --';
   $('eHmm').textContent=L.length?'最低 '+c.toFixed(0)+' / 最高 '+d.toFixed(0):'最低 -- / 最高 --';
   $('btnLogRun').innerHTML=logOn?ic('stop')+'記録停止':ic('rec')+'記録開始'; $('btnLogRun').classList.toggle('rec',logOn);
-  $('btnLogInt').innerHTML=ic('clock')+'間隔 '+fmtDur(logInt); $('btnLogWin').innerHTML=ic('axis')+'表示 '+(envView||envY?'手動':logWin?fmtDur(logWin):'全部');
+  $('btnLogInt').innerHTML=ic('clock')+'間隔 '+fmtDur(logInt); $('btnLogWin').innerHTML=ic('axis')+'表示 '+(logWin?fmtDur(logWin):'全部');
   if(logSrc==='dev'&&!demo) $('logInfo').textContent=L.length?'本体の記録　'+L.length+' 点　'+fmtDay(L[0][0])+' から '+fmtDur((L[L.length-1][0]-L[0][0])/1000)+(devLog.est?'　時刻は推定':'')+(L.some(p=>p[4])?'　網掛け: 起動後 40 分':''):'本体の記録なし';
   else $('logInfo').textContent=L.length?(logOn?'記録中　':'停止中　')+L.length+' 点　'+fmtClock(L[0][0])+' から '+fmtDur((L[L.length-1][0]-L[0][0])/1000)+'　あと '+fmtDur((LOG_MAX-L.length)*logInt)+' 記録可':(logOn?'記録中':'記録なし');
   drawEnv();
 }
 // r62: グラフの見方。envView=null なら自動（「表示」の長さで、いちばん新しい所を追う）。指で動かすと {t0,t1} [ms] に固定する。
-//      envY=null なら縦は自動（見えている範囲の最小〜最大）。縦に動かすと {tl,th,hl,hh} に固定する。envMark は、タップした点の時刻。
+//      envY=null なら縦は自動（見えている範囲の最小〜最大）。envMark は、タップした点の時刻。
+// r63: 指で動かし始めたら、縦もそのときの目盛り {tl,th,hl,hh} に固定する（スクロールや時間の拡大で、縦の目盛りが勝手に変わらないように）。
+//      u は、縦に拡大・縮小したか（したあとだけ、1 本指で縦にもなぞれる）
 let envView=null, envY=null, envMark=null, envG=null;
 const ENV_MIN_SPAN=5000;
 function envIdx(L,t){ let lo=0, hi=L.length; while(lo<hi){ const m=(lo+hi)>>1; if(L[m][0]<t) lo=m+1; else hi=m; } return lo; }   // 時刻が t 以上の最初の点
@@ -1460,13 +1462,14 @@ function drawEnv(){
 (function(){
   const cv=$('cvEnv'), pts=new Map(); let drag=null, pinch=null, lastTap=0;
   const pos=e=>{ const r=cv.getBoundingClientRect(); return [e.clientX-r.left, e.clientY-r.top]; };
-  const yNow=g=>({tl:g.tl,th:g.th,hl:g.hl,hh:g.hh});
+  const yNow=g=>({tl:g.tl,th:g.th,hl:g.hl,hh:g.hh,u:!!(envY&&envY.u)});
+  const hold=g=>{ if(!envY) envY=yNow(g); };   // r63: 動かし始めたときの縦の目盛りを保つ
   const zoomT=(g,t0,t1,k,x)=>{ const w0=t1-t0, f=Math.min(1,Math.max(0,(x-g.Lm)/g.pw)), tc=t0+w0*f, w=Math.max(ENV_MIN_SPAN,w0/k); envView=envClamp(tc-w*f,tc-w*f+w); };
   cv.addEventListener('pointerdown',e=>{
     if(!envG) return; e.preventDefault(); try{ cv.setPointerCapture(e.pointerId); }catch(_){}
     pts.set(e.pointerId,pos(e)); const g=envG;
     if(pts.size===2){ const p=[...pts.values()]; drag=null; lastTap=0;
-      pinch={dx:Math.abs(p[0][0]-p[1][0]),dy:Math.abs(p[0][1]-p[1][1]),cx:(p[0][0]+p[1][0])/2,cy:(p[0][1]+p[1][1])/2,t0:g.tBeg,t1:g.tBeg+g.span,y:yNow(g)}; pinch.hor=pinch.dx>=pinch.dy; return; }
+      pinch={dx:Math.abs(p[0][0]-p[1][0]),dy:Math.abs(p[0][1]-p[1][1]),cx:(p[0][0]+p[1][0])/2,cy:(p[0][1]+p[1][1])/2,t0:g.tBeg,t1:g.tBeg+g.span,y:yNow(g)}; pinch.hor=pinch.dx>=pinch.dy; hold(g); return; }
     if(pts.size>2) return;
     const now=Date.now(), [x,y]=pos(e);
     if(now-lastTap<300){ lastTap=0; drag=null; envReset(); envShow(); return; }
@@ -1477,13 +1480,13 @@ function drawEnv(){
     if(pinch&&pts.size>=2){ const p=[...pts.values()], dx=Math.abs(p[0][0]-p[1][0]), dy=Math.abs(p[0][1]-p[1][1]);
       if(pinch.hor) zoomT(g,pinch.t0,pinch.t1,Math.max(dx,20)/Math.max(pinch.dx,20),pinch.cx);
       else { const k=Math.max(pinch.dy,20)/Math.max(dy,20), f=Math.min(1,Math.max(0,(pinch.cy-g.Tm)/g.ph)), Y=pinch.y, o={};
-        [['tl','th',0.05,200],['hl','hh',0.5,400]].forEach(([a,b,mn,mx])=>{ const s0=Y[b]-Y[a], vc=Y[b]-s0*f, s1=Math.min(mx,Math.max(mn,s0*k)); o[b]=vc+s1*f; o[a]=o[b]-s1; }); envY=o; }
+        [['tl','th',0.05,200],['hl','hh',0.5,400]].forEach(([a,b,mn,mx])=>{ const s0=Y[b]-Y[a], vc=Y[b]-s0*f, s1=Math.min(mx,Math.max(mn,s0*k)); o[b]=vc+s1*f; o[a]=o[b]-s1; }); o.u=true; envY=o; }
       drawEnv(); return; }
     if(!drag||pts.size!==1) return;
     const [x,y]=pos(e); if(!drag.moved&&Math.hypot(x-drag.x,y-drag.y)<6) return;
-    drag.moved=true; lastTap=0;
+    drag.moved=true; lastTap=0; hold(g);
     const w=drag.t1-drag.t0, dt=-(x-drag.x)/g.pw*w; envView=envClamp(drag.t0+dt,drag.t1+dt);
-    if(envY){ const Y=drag.yy, f=(y-drag.y)/g.ph; envY={tl:Y.tl+(Y.th-Y.tl)*f,th:Y.th+(Y.th-Y.tl)*f,hl:Y.hl+(Y.hh-Y.hl)*f,hh:Y.hh+(Y.hh-Y.hl)*f}; }
+    if(envY&&envY.u){ const Y=drag.yy, f=(y-drag.y)/g.ph; envY={tl:Y.tl+(Y.th-Y.tl)*f,th:Y.th+(Y.th-Y.tl)*f,hl:Y.hl+(Y.hh-Y.hl)*f,hh:Y.hh+(Y.hh-Y.hl)*f,u:true}; }
     drawEnv();
   });
   const up=e=>{
@@ -1493,13 +1496,13 @@ function drawEnv(){
     pts.delete(e.pointerId); if(pts.size<2){ if(pinch) envShow(); pinch=null; } if(pts.size===0){ if(drag&&drag.moved) envShow(); drag=null; }
   };
   cv.addEventListener('pointerup',up); cv.addEventListener('pointercancel',e=>{ pts.delete(e.pointerId); pinch=null; drag=null; envShow(); });
-  cv.addEventListener('wheel',e=>{ if(!envG) return; e.preventDefault(); const g=envG; zoomT(g,g.tBeg,g.tBeg+g.span,Math.pow(1.0015,-e.deltaY),pos(e)[0]); envShow(); },{passive:false});
+  cv.addEventListener('wheel',e=>{ if(!envG) return; e.preventDefault(); const g=envG; hold(g); zoomT(g,g.tBeg,g.tBeg+g.span,Math.pow(1.0015,-e.deltaY),pos(e)[0]); envShow(); },{passive:false});
 })();
 async function logWake(on){ try{ if(on&&navigator.wakeLock){ wakeLock=await navigator.wakeLock.request('screen'); } else if(wakeLock){ await wakeLock.release(); wakeLock=null; } }catch(e){} }
 document.addEventListener('visibilitychange',()=>{ if(logOn&&document.visibilityState==='visible') logWake(true); });
 $('btnLogRun').onclick=()=>{ logOn=!logOn; logLast=0; logWake(logOn); if(!logOn) logSave(true); envShow(); };
 $('btnLogInt').onclick=()=>{ logInt=LOG_INTS[(LOG_INTS.indexOf(logInt)+1)%LOG_INTS.length]; logSave(true); envShow(); };
-$('btnLogWin').onclick=()=>{ if(envView||envY) envReset(); else logWin=LOG_WINS[(LOG_WINS.indexOf(logWin)+1)%LOG_WINS.length]; envShow(); };
+$('btnLogWin').onclick=()=>{ envReset(); logWin=LOG_WINS[(LOG_WINS.indexOf(logWin)+1)%LOG_WINS.length]; envShow(); };
 $('btnLogCsv').onclick=()=>{ const L=envLog(); if(!L.length){ msg('記録なし'); return; } const z=n=>String(n).padStart(2,'0');
   if(logSrc==='dev'&&!demo){ saveCsv('xiao_meter_device_log.csv','datetime,temp_c,humidity_pct,battery_v,awake\n'+L.map(p=>{ const d=new Date(p[0]); return d.getFullYear()+'-'+z(d.getMonth()+1)+'-'+z(d.getDate())+' '+z(d.getHours())+':'+z(d.getMinutes())+':'+z(d.getSeconds())+','+(p[1]===null?'':p[1])+','+(p[2]===null?'':p[2])+','+(p[3]===null?'':p[3])+','+(p[4]?1:0); }).join('\n')); return; }
   saveCsv('xiao_meter_log.csv','datetime,temp_c,humidity_pct,volt\n'+L.map(p=>{ const d=new Date(p[0]); return d.getFullYear()+'-'+z(d.getMonth()+1)+'-'+z(d.getDate())+' '+z(d.getHours())+':'+z(d.getMinutes())+':'+z(d.getSeconds())+','+p[1]+','+p[2]+','+(p[3]===null||p[3]===undefined?'':p[3]); }).join('\n')); };
