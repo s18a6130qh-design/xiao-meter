@@ -92,6 +92,7 @@ td:last-child{text-align:right;font-variant-numeric:tabular-nums}
 .sheet .g{display:grid;gap:6px;margin-bottom:6px}
 .sheet .g:last-child{margin-bottom:0}
 .g2{grid-template-columns:1fr 1fr}.g3{grid-template-columns:repeat(3,1fr)}
+
 .sheet button{padding:6px 4px;font-size:14px;min-height:46px}
 .sheet .modes button{display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:12px;min-height:56px}
 .sheet .modes button i{font-style:normal;font-size:20px;line-height:1.1}
@@ -470,6 +471,20 @@ button.on,.sheet button.on,#rail button.on{box-shadow:none}
 #frames .fm.ng{color:#d7435a}
 .sheet input{width:100%;font:16px ui-monospace,Menlo,monospace;color:#263049;background:#f7f8fc;border:1px solid #dfe3ee;border-radius:12px;padding:11px 12px;min-height:46px;outline:none;-webkit-user-select:text;user-select:text}
 .sheet input:focus{border-color:#9e97f0;background:#fff}
+#shRule .g>*{min-width:0}#shRule .fld{display:block}#shRule .fld .lbl{display:block}
+.rucard{background:#f5f6fb;border:1px solid #e8eaf2;border-radius:16px;margin-bottom:8px;overflow:hidden}
+.ruhead{display:flex;align-items:stretch}
+#shRule .rutitle{flex:1;min-width:0;display:block;text-align:left;background:transparent;border:none;box-shadow:none;padding:10px 12px;min-height:56px}
+#shRule .rutitle b{display:block;font-size:15px;font-weight:600;color:#263049;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#shRule .rutitle small{display:block;font-size:12px;color:#7e879a;margin-top:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#shRule .rusw{flex:none;width:62px;margin:9px 9px 9px 0;min-height:38px;border:none;border-radius:12px;background:#e6e8f1;color:#7e879a;font-size:13px}
+#shRule .rusw.on{background:#5d54d0;color:#fff}
+.ruslot{padding:0 10px 4px}
+#ruEdit{border-top:1px solid #e8eaf2;padding:2px 0 6px}
+.ruline{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:8px 0;font-size:15px;color:#3e4860}
+#shRule .rusel{-webkit-appearance:none;appearance:none;font-family:inherit;font-size:15px;font-weight:600;color:#5d54d0;background:#eceafd;border:none;border-radius:10px;padding:9px 30px 9px 12px;min-height:40px;max-width:100%;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 4.5l3.5 3.5 3.5-3.5' fill='none' stroke='%235d54d0' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 10px center;background-size:12px 12px}
+#shRule input.ruin{width:5.6em;min-height:40px;padding:8px 10px;text-align:right}
+#shRule .rulink{background:transparent;border:none;box-shadow:none;color:#5d54d0;font-size:13px;min-height:34px;padding:4px 2px;margin:0 0 6px}
 #txPrev{font:12px ui-monospace,Menlo,monospace;color:#7b859b;word-break:break-all;min-height:16px;padding:0 2px}
 #txPrev.ng{color:#d7435a}
 #txPresets{display:flex;flex-wrap:wrap;gap:6px}
@@ -839,6 +854,32 @@ body.scope-focus #scope #scCur{position:absolute;left:8px;bottom:50px;z-index:7;
   <div class="lbl">グラフ</div>
   <div class="g"><div class="seg" id="segLogSrc"><button data-v="ph">スマホの記録</button><button data-v="dev">本体の記録</button></div></div>
 </div>
+<div class="sheet" id="shRule"><button class="x"><i data-ic="close"></i></button>
+  <div class="lbl">Wi-Fi</div>
+  <div class="rucard"><div class="ruhead"><button class="rutitle" type="button" id="btnWfRow"><b id="ruWf">--</b><small id="ruWfSub"></small></button></div>
+    <div class="ruslot" id="ruWfBox" style="display:none">
+      <div class="g g2"><input id="ruSsid" type="text" placeholder="SSID" maxlength="32" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"><input id="ruPass" type="password" placeholder="パスワード" maxlength="63" autocomplete="off"></div>
+      <div class="g g3"><button id="btnWfSave" class="pri">保存</button><button id="btnWfTest">接続テスト</button><button id="btnWfClr">消去</button></div>
+    </div></div>
+  <div class="lbl">ルール</div>
+  <div id="ruCards"></div>
+  <div class="g"><button id="btnRuAdd"><i data-ic="plus"></i>ルールを追加</button></div>
+  <p class="note" id="ruStat">--</p>
+  <div id="ruHome" style="display:none"><div id="ruEdit">
+    <div class="ruline"><span>もし</span><select class="rusel" id="ruSelTr"><option value="L">記録するたび</option><option value="T">温度が</option><option value="H">湿度が</option><option value="B">電池が</option><option value="V">電圧が</option></select></div>
+    <div class="ruline" id="ruThLine"><input class="ruin" id="ruTh" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"><span id="ruUnit">℃</span><select class="rusel" id="ruSelOp"><option value="G">を超えたら</option><option value="L">を下回ったら</option></select></div>
+    <div class="ruline"><select class="rusel" id="ruSelM"><option value="P">POST</option><option value="G">GET</option></select><span>でここへ送る</span></div>
+    <div class="g"><input id="ruUrl" type="url" placeholder="https://" maxlength="200" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"></div>
+    <button type="button" class="rulink" id="btnRuMore">詳細</button>
+    <div id="ruMore" style="display:none">
+      <div class="g g2" id="ruThMore"><label class="fld"><span class="lbl" id="ruHyL">戻り幅</span><input id="ruHy" type="text" inputmode="decimal" autocomplete="off"></label><label class="fld"><span class="lbl">次に送るまで 秒</span><input id="ruCd" type="text" inputmode="numeric" autocomplete="off"></label></div>
+      <div id="ruBodyBox"><div class="g"><input id="ruBody" type="text" placeholder="本文　空なら標準の JSON" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"></div>
+      <p class="note" style="margin-bottom:6px">{T} {H} {B} {V} {VAL} {TIME} {NAME}</p></div>
+      <div class="g"><input id="ruHd" type="text" placeholder="ヘッダー　名前: 値" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"></div>
+    </div>
+    <div class="g g3"><button id="btnRuSave" class="pri">保存</button><button id="btnRuTest">試し送信</button><button id="btnRuDel">削除</button></div>
+  </div></div>
+</div>
 <div class="sheet" id="shCont"><button class="x"><i data-ic="close"></i></button>
   <p class="note"><b style="color:var(--ng)">通電中の回路には当てないでください</b></p>
 </div>
@@ -853,7 +894,7 @@ body.scope-focus #scope #scCur{position:absolute;left:8px;bottom:50px;z-index:7;
   <div class="rg" data-for="brk"><button id="btnBkBeep" class="on"><i data-ic="sound"></i>音 ON</button><button id="btnBkTh"><i data-ic="trig"></i>判定 1kΩ</button><button id="btnBkClr"><i data-ic="trash"></i>回数を消す</button><button id="btnBkCsv"><i data-ic="save"></i>CSV</button><button data-sheet="shBrk"><i data-ic="warn"></i>使い方</button></div>
   <div class="rg" data-for="rs485"><button data-sheet="shTx"><i data-ic="send"></i>送信</button><button id="btnFrPause"><i data-ic="hold"></i>一時停止</button><button id="btnFrClr"><i data-ic="trash"></i>クリア</button><button id="btnFilt" data-sheet="shFilt"><i data-ic="filt"></i>絞り込み</button><button id="btnFrSum"><i data-ic="sum"></i>まとめ</button><button id="btnFrCsv"><i data-ic="save"></i>CSV</button><button data-sheet="shBus"><i data-ic="rs485"></i>速度</button><button data-sheet="shView"><i data-ic="axis"></i>表示</button></div>
   <div class="rg" data-for="env"><button id="btnLogRun"><i data-ic="rec"></i>記録開始</button><button id="btnLogInt"><i data-ic="clock"></i>間隔 10秒</button><button id="btnLogWin"><i data-ic="axis"></i>表示 全部</button><button id="btnLogCsv"><i data-ic="save"></i>CSV</button><button id="btnLogClr"><i data-ic="trash"></i>消去</button><button data-sheet="shDl" id="btnDl"><i data-ic="moon"></i>本体記録</button></div>
-  <div class="rg" data-for="info"></div>
+  <div class="rg" data-for="info"><button data-sheet="shRule" id="btnRule"><i data-ic="send"></i>ルール</button></div>
 </div>
 </div>
 </div>
@@ -968,13 +1009,15 @@ function setConn(){
   $('btnConn').className=connected?'':'pri'; $('btnDemo').style.display=connected&&!demo?'none':''; $('btnDemo').classList.toggle('on',!!demo); $('btnDemo').textContent=demo?'デモ終了':'デモ'; $('demoChip').style.display=demo?'':'none'; if(!connected) $('sub').innerHTML='<span class="chip dim">未接続</span>';
 }
 // アプリの版。情報の画面に出す（GitHub に上げた版が新しいかどうかを見分けるため）
-const APP_VER='2026-12-10 r65';
+const APP_VER='2026-12-11 r67';
 let fwNum=0, sentLog=[], lastErr='', nSb=0, keyInit=false;
 // 本体のボタン操作など 1 文字の命令。ファーム 1.14 以上は !KEY= の行で送る（1 文字のままだと、行の一部が欠けたときに誤動作するため）
 function sendKey(k){ return send(fwNum>=1.14?'!KEY='+k+'\n':k); }
 let sendSeq=0; const lastOf={};
+// r66: 画面に出す命令の文字。Wi-Fi のパスワードと、ルールのヘッダーの値は伏せる
+function cmdShow(c){ c=c.trim(); return /^!WFP=/.test(c)?'!WFP=***':(/^!RUH=\d,/.test(c)?c.slice(0,7)+'***':c); }
 function send(c){
-  sentLog.push(c.trim()); if(sentLog.length>8) sentLog.shift();
+  sentLog.push(cmdShow(c)); if(sentLog.length>8) sentLog.shift();
   if(demo){ demoCmd(c); return Promise.resolve(); }
   if(!connected) return Promise.resolve();
   // r49: 時間軸・記録の長さ・トリガ位置は、送った値を覚えておき、本体の返事がその値になるまでは、返事でアプリの値を上書きしない。
@@ -983,7 +1026,7 @@ function send(c){
   // 本体が波形を送っている最中は書き込みが一時的に失敗することがあるので、やり直す（r24: 3 回 → 6 回、間隔を少しずつ延ばす。合計で約 1.5 秒）
   // 同じ種類の設定（!TB= など）が続けて積まれたときは、最後の 1 つだけ送る（矢印の連打で古い値を送り続けない）。!KEY= は 1 回ずつ意味があるので省かない
   dbg.wqN++; if(dbg.wqN>dbg.wqMax) dbg.wqMax=dbg.wqN;
-  const key=c.trim()==='!VS'?'!VS':c.includes('=')&&!c.startsWith('!KEY')&&!c.startsWith('!TX=')&&!c.startsWith('!PS=')&&!c.startsWith('!PD=')?c.split('=')[0]:null, seq=++sendSeq; if(key) lastOf[key]=seq;
+  const key=c.trim()==='!VS'?'!VS':c.includes('=')&&!/^!(WF|RU[SUBHGDT]=)/.test(c)&&!c.startsWith('!KEY')&&!c.startsWith('!TX=')&&!c.startsWith('!PS=')&&!c.startsWith('!PD=')?c.split('=')[0]:null, seq=++sendSeq; if(key) lastOf[key]=seq;
   wq=wq.then(async()=>{
     dbg.wqN--;
     if(key&&lastOf[key]!==seq) return;
@@ -997,7 +1040,7 @@ function send(c){
       if(!ok) throw err;
     }
     dbg.wr.push(Date.now()-t0); if(dbg.wr.length>40) dbg.wr.shift();
-  }).catch(e=>{ lastErr='送信 '+c.trim()+': '+((e&&(e.message||e.name))||String(e)); msg('送信できませんでした: '+c.trim()); });
+  }).catch(e=>{ lastErr='送信 '+cmdShow(c)+': '+((e&&(e.message||e.name))||String(e)); msg('送信できませんでした: '+cmdShow(c)); });
   return wq;
 }
 function onData(ev){
@@ -1229,6 +1272,8 @@ function handle(o){
       if(plotRun){ plot.push([Date.now(),o.v]); if(plot.length>3200) plot.splice(0,plot.length-3000); }
     }
     if(tab==='plot') drawPlot();
+  }else if((o.wf&&o.mac!==undefined)||o.wft||o.ru!==undefined||o.rue!==undefined||o.rug!==undefined||o.rur!==undefined){
+    ruOn(o);
   }else if(o.lgr!==undefined){
     dlOnLgr(o);
   }else if(o.lg&&o.sec!==undefined){
@@ -1518,6 +1563,93 @@ let devLog={d:[],est:false}, logSrc='ph', dlInfo=null, dlInfoAt=0, dlLive=false,
 try{ const j=JSON.parse(localStorage.getItem(DEVLOG_KEY)||'null'); if(j&&Array.isArray(j.d)){ devLog=j; } const k=JSON.parse(localStorage.getItem(DEVLOG_KEY+'_ui')||'{}'); if(DL_INTS.includes(k.i)) dlInt=k.i; if(k.src==='dev') logSrc='dev'; }catch(e){}
 function devSave(){ try{ localStorage.setItem(DEVLOG_KEY,JSON.stringify(devLog)); }catch(e){ msg('スマホに保存できませんでした（容量）'); } }
 function dlUiSave(){ try{ localStorage.setItem(DEVLOG_KEY+'_ui',JSON.stringify({i:dlInt,src:logSrc})); }catch(e){} }
+// r67: ルール。条件が成り立ったら、本体が Wi-Fi で決めた宛先へ送る（ファーム 1.55 以上）。設定は本体に保存する。
+//      画面は、ルール 1 件を 1 枚の札にして、開くと「もし〔温度が〕〔30〕℃〔を超えたら〕／〔POST〕でここへ送る」をプルダウンで組み立てる（r66 は全部の項目を並べていた）
+const RU_ERR={'-101':'Wi-Fi が未設定','-102':'Wi-Fi につながらない','-103':'混み合っています','-104':'送り先がありません'};
+const RU_SRC={T:['温度','℃'],H:['湿度','%'],B:['電池','V'],V:['電圧','V']};
+let ruWf=null, ruList=[null,null,null,null], ruTxt=[null,null,null,null], ruSum=null, ruNo=0, ruNote='', ruWfNote='', ruNeed=0, ruSaving=false, ruBad=false, ruWfOpen=false, ruMoreOpen=false;
+function ruFw(){ return connected&&!demo&&fwNum>=1.55; }
+function hexStr(h){ const b=hexToBytes(h||''); return b?new TextDecoder().decode(new Uint8Array(b)):''; }
+function ruBlank(){ return {en:0,tr:'T',src:'T',op:'G',th:30,hy:0.5,cd:60,mt:'P',ul:0,hl:0}; }
+function ruCode(c){ return c>=200&&c<300?'成功 '+c:(RU_ERR[c]||(c<0?'接続できません '+c:'エラー '+c)); }
+function ruUsed(i){ const r=ruList[i]; return !!(r&&(r.ul>0||r.en)); }
+function ruSentence(r){ if(r.tr==='L') return '記録するたび'; const s=RU_SRC[r.src]||RU_SRC.T; return s[0]+'が '+r.th+s[1]+' を'+(r.op==='L'?'下回ったら':'超えたら'); }
+function ruDest(i){ const r=ruList[i]||ruBlank(), t=ruTxt[i]; let h=''; if(t&&t.u){ const m=/^https?:\/\/([^\/?#]+)/.exec(t.u); h=m?m[1]:t.u; } return (h?h+' へ ':'')+(r.mt==='G'?'GET':'POST'); }
+const ruCards=[0,1,2,3].map(i=>{ const c=document.createElement('div'); c.className='rucard'; c.style.display='none';
+  c.innerHTML='<div class="ruhead"><button class="rutitle" type="button"><b></b><small></small></button><button class="rusw" type="button"></button></div><div class="ruslot"></div>';
+  $('ruCards').appendChild(c);
+  c.querySelector('.rutitle').onclick=()=>ruOpen(ruNo===i+1?0:i+1); c.querySelector('.rusw').onclick=()=>ruToggle(i); return c; });
+function ruFillCfg(){ const r=ruList[ruNo-1]||ruBlank(); $('ruSelTr').value=r.tr==='L'?'L':r.src; $('ruSelOp').value=r.op; $('ruSelM').value=r.mt; $('ruTh').value=r.th; $('ruHy').value=r.hy; $('ruCd').value=r.cd; $('ruHd').value=''; $('ruHd').placeholder=r.hl>0?'ヘッダー　設定済み':'ヘッダー　名前: 値'; }
+function ruFillTxt(){ const t=ruTxt[ruNo-1]||{u:'',b:''}; $('ruUrl').value=t.u; $('ruBody').value=t.b; }
+function ruShow(){
+  const ok=ruFw();
+  // Wi-Fi
+  let w, sub='';
+  if(demo) w='デモでは使えません'; else if(!connected) w='未接続'; else if(!(fwNum>=1.55)) w='ファーム 1.55 以上が必要';
+  else if(!ruWf) w='--'; else { w=ruWf.set?hexStr(ruWf.sh):'未設定'; sub=(ruWfNote?ruWfNote+'　':'')+'MAC '+ruWf.mac; }
+  $('ruWf').textContent=w; $('ruWfSub').textContent=sub; $('ruPass').placeholder=ruWf&&ruWf.pw?'設定済み':'パスワード';
+  $('ruWfBox').style.display=ok&&ruWfOpen?'':'none';
+  // ルールの札
+  let free=0;
+  ruCards.forEach((c,i)=>{ const used=ruUsed(i), open=ruNo===i+1, r=ruList[i]||ruBlank();
+    if(!used) free++;
+    c.style.display=ok&&(used||open)?'':'none';
+    c.querySelector('b').textContent=used?ruSentence(r):'新しいルール'; c.querySelector('small').textContent=used?ruDest(i):'';
+    const sw=c.querySelector('.rusw'); sw.style.display=used?'':'none'; sw.textContent=r.en?'有効':'無効'; sw.classList.toggle('on',!!r.en);
+    const slot=c.querySelector('.ruslot'); if(open){ if($('ruEdit').parentNode!==slot) slot.appendChild($('ruEdit')); slot.style.display=''; } else slot.style.display='none'; });
+  if(!ruNo&&$('ruEdit').parentNode!==$('ruHome')) $('ruHome').appendChild($('ruEdit'));
+  // 開いている 1 件の中
+  const tv=$('ruSelTr').value, T=tv!=='L', u=(RU_SRC[tv]||RU_SRC.T)[1];
+  $('ruThLine').style.display=T?'':'none'; $('ruUnit').textContent=u; $('ruHyL').textContent='戻り幅 '+u; $('ruThMore').style.display=T?'':'none';
+  $('ruBodyBox').style.display=$('ruSelM').value==='P'?'':'none'; $('ruMore').style.display=ruMoreOpen?'':'none'; $('btnRuMore').textContent=ruMoreOpen?'詳細を閉じる':'詳細';
+  $('btnRuAdd').style.display=free&&!(ruNo&&!ruUsed(ruNo-1))?'':'none';
+  let t=''; if(ok&&ruSum&&(ruSum.ok||ruSum.ng)) t='送信 '+ruSum.ok+' 回　失敗 '+ruSum.ng+' 回　最後 '+ruCode(ruSum.code);
+  if(ruNote) t+=(t?'　':'')+ruNote;
+  $('ruStat').textContent=t||(ok?'':'--');
+  ['btnWfSave','btnWfTest','btnWfClr','btnRuSave','btnRuTest','btnRuDel','btnRuAdd'].forEach(id=>$(id).disabled=!ok);
+}
+function ruOpen(n){ ruNo=n; ruNote=''; ruMoreOpen=false; if(n){ ruFillCfg(); ruFillTxt(); if(!ruTxt[n-1]&&ruFw()){ ruNeed|=2; send('!RUG='+n+'\n'); } } ruShow(); }
+function ruAsk(){ if(!ruFw()) return; send('!WF\n'); send('!RU\n'); for(let n=1;n<=4;n++) send('!RUG='+n+'\n'); }
+function ruNum(v){ return String(+(+v).toFixed(4)); }
+function ruSendCfg(n,r,en){ send('!RUS='+[n,en,r.tr,r.src,r.op,ruNum(r.th),ruNum(r.hy),r.cd,r.mt].join(',')+'\n'); }
+function ruToggle(i){ if(!ruFw()) return; const r=ruList[i]; if(!r) return; if(!r.en&&!r.ul){ ruOpen(i+1); return; } ruNote=''; ruSendCfg(i+1,r,r.en?0:1); ruShow(); }
+function ruOn(o){
+  if(o.rue!==undefined){ if(o.rue===0) ruBad=true; else { ruSum=o; if(ruSaving){ ruSaving=false; if(ruBad) ruNote='保存できませんでした'; else { ruNote='保存しました'; ruNo=0; } } } }
+  else if(o.wf){ ruWf=o; if(ruNeed&4){ ruNeed&=~4; if(document.activeElement!==$('ruSsid')) $('ruSsid').value=o.set?hexStr(o.sh):''; if(!o.set) ruWfOpen=true; } }
+  else if(o.wft){ ruWfNote=o.ok?'接続 OK　'+o.ip+'　'+o.rssi+' dBm':ruCode(o.code); }
+  else if(o.rur!==undefined){ const ok=o.code>=200&&o.code<300;
+    if(o.t){ ruNote='試し送信　'+ruCode(o.code)+(o.ms?'　'+o.ms+' ms':''); }
+    else { msg('ルール '+o.rur+'　'+ruCode(o.code),ok); if(ruSum){ if(ok) ruSum.ok++; else ruSum.ng++; ruSum.code=o.code; } } }
+  else if(o.rug!==undefined){ if(o.rug>=1&&o.rug<=4){ ruTxt[o.rug-1]={u:hexStr(o.u),b:hexStr(o.b)}; if(o.rug===ruNo&&(ruNeed&2)){ ruNeed&=~2; ruFillTxt(); } } }
+  else if(o.ru!==undefined){ if(o.ru>=1&&o.ru<=4) ruList[o.ru-1]=o; }
+  ruShow();
+}
+$('btnRule').addEventListener('click',()=>{ ruNo=0; ruNote=''; ruWfNote=''; ruNeed=4; ruWfOpen=false; $('ruPass').value=''; ruShow(); ruAsk(); });
+$('btnWfRow').onclick=()=>{ ruWfOpen=!ruWfOpen; ruShow(); };
+$('btnRuAdd').onclick=()=>{ if(!ruFw()) return; const i=[0,1,2,3].find(k=>!ruUsed(k)); if(i===undefined) return; ruList[i]=ruBlank(); ruTxt[i]={u:'',b:''}; ruOpen(i+1); };
+$('btnRuMore').onclick=()=>{ ruMoreOpen=!ruMoreOpen; ruShow(); };
+['ruSelTr','ruSelOp','ruSelM'].forEach(id=>$(id).onchange=()=>ruShow());
+$('btnWfSave').onclick=()=>{ if(!ruFw()) return; const s=$('ruSsid').value, p=$('ruPass').value, n=enc.encode(s).length;
+  if(n<1||n>32){ ruWfNote='SSID を入れてください'; ruShow(); return; }
+  if(enc.encode(p).length>63){ ruWfNote='パスワードが長すぎます'; ruShow(); return; }
+  send('!WFS='+s+'\n'); if(p) send('!WFP='+p+'\n'); $('ruPass').value=''; ruWfNote='保存しました'; ruShow(); };
+$('btnWfTest').onclick=()=>{ if(!ruFw()) return; ruWfNote='接続中'; send('!WFT\n'); ruShow(); };
+$('btnWfClr').onclick=()=>{ if(!ruFw()) return; $('ruSsid').value=''; $('ruPass').value=''; ruWfNote=''; send('!WFX\n'); ruShow(); };
+$('btnRuSave').onclick=()=>{ if(!ruFw()||!ruNo) return;
+  const tv=$('ruSelTr').value, T=tv!=='L', th=parseFloat($('ruTh').value), hy=parseFloat($('ruHy').value), cd=parseInt($('ruCd').value,10), u=$('ruUrl').value.trim(), b=$('ruBody').value, h=$('ruHd').value.trim(), len=x=>enc.encode(x).length;
+  let e='';
+  if(!u) e='送り先を入れてください';
+  else if(!/^https?:\/\/\S+$/.test(u)) e='送り先は http:// か https:// で始めてください';
+  else if(len(u)>200) e='送り先が長すぎます'; else if(len(b)>240) e='本文が長すぎます'; else if(len(h)>160) e='ヘッダーが長すぎます'; else if(h&&h.indexOf(':')<1) e='ヘッダーは「名前: 値」で入れてください';
+  else if(T&&!(Math.abs(th)<=1000)) e='値を入れてください'; else if(T&&!(hy>=0&&hy<=100)) e='戻り幅は 0 以上にしてください'; else if(T&&!(cd>=5&&cd<=3600)) e='次に送るまでは 5〜3600 秒にしてください';
+  if(e){ ruNote=e; if(/戻り幅|次に送る|本文|ヘッダー/.test(e)) ruMoreOpen=true; ruShow(); return; }
+  const i=ruNo-1, r0=ruList[i]||ruBlank(), en=ruUsed(i)?(r0.en?1:0):1;
+  ruSaving=true; ruBad=false; ruNote='';
+  ruSendCfg(ruNo,{tr:T?'T':'L',src:T?tv:r0.src,op:$('ruSelOp').value,th:T?th:r0.th,hy:T?hy:r0.hy,cd:T?cd:r0.cd,mt:$('ruSelM').value},en);
+  send('!RUU='+ruNo+','+u+'\n'); send('!RUB='+ruNo+','+b+'\n'); if(h) send('!RUH='+ruNo+','+h+'\n');
+  ruTxt[i]={u:u,b:b}; send('!RU\n'); ruShow(); };
+$('btnRuTest').onclick=()=>{ if(!ruFw()||!ruNo) return; if(!ruUsed(ruNo-1)){ ruNote='先に保存してください'; ruShow(); return; } ruNote='送信中'; send('!RUT='+ruNo+'\n'); ruShow(); };
+$('btnRuDel').onclick=()=>{ if(!ruFw()||!ruNo) return; const n=ruNo; ruNote=''; ruTxt[n-1]={u:'',b:''}; ruNo=0; send('!RUD='+n+'\n'); send('!RU\n'); ruShow(); };
 function dlFw(){ return connected&&!demo&&fwNum>=1.51; }
 function dlShow(){
   setSeg('segDlInt',dlInt); setSeg('segLogSrc',logSrc);
